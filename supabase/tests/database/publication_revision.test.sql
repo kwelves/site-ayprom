@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(14);
 
 select has_table('public', 'content_revision', 'publication revision is persisted');
 select has_function('public', 'get_content_revision', array[]::text[], 'builder can read a revision');
