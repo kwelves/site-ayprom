@@ -46,7 +46,7 @@ export function ProductVisibilityForm({
                 }}
                 className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
               />
-              <span aria-hidden="true" className="flex h-6 w-11 shrink-0 items-center rounded-full bg-muted-foreground p-0.5 before:size-5 before:rounded-full before:bg-white before:content-[''] peer-checked:justify-end peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2" />
+              <span aria-hidden="true" className="flex h-6 w-11 shrink-0 items-center rounded-full bg-muted-foreground p-0.5 before:size-5 before:rounded-full before:bg-card before:content-[''] peer-checked:justify-end peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2" />
             </label>
           ))}
         </div>

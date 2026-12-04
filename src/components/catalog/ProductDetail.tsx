@@ -94,7 +94,7 @@ export async function ProductDetail({ product, canonicalPath }: { product: Produ
           {shortDescription && <p className="mt-4 text-product-secondary">{shortDescription}</p>}
           <div className="mt-5">
             <div className="grid gap-2 sm:flex sm:flex-wrap">
-              <a className={cn(buttonClass, "bg-product-accent text-white hover:bg-product-accent/90")} href={WHATSAPP_HREF + "?text=" + encodeURIComponent(orderMessage)} target="_blank" rel="noopener noreferrer">
+              <a className={cn(buttonClass, "bg-product-accent text-inverse-foreground hover:bg-product-accent/90")} href={WHATSAPP_HREF + "?text=" + encodeURIComponent(orderMessage)} target="_blank" rel="noopener noreferrer">
                 {product.availability === "out_of_stock" ? "Уточнить сроки поставки" : "Узнать цену / Заказать"}
               </a>
               <a className={cn(buttonClass, "text-product-accent hover:bg-product-accent/5")} href={WHATSAPP_HREF + "?text=" + encodeURIComponent(helpMessage)} target="_blank" rel="noopener noreferrer">
