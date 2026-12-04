@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { MotionConfig, motion, type PanInfo } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ImageFallback } from "@/components/ui/ImageFallback";
 import { cn } from "@/lib/utils";
 import { useIsTouchDevice } from "@/lib/use-is-touch-device";
 import { ImageLightbox } from "@/components/catalog/ImageLightbox";
@@ -14,7 +15,7 @@ import {
 } from "@/components/ui/PreparedImageCarousel";
 
 interface ProductGalleryProps {
-  images: { url: string; fallbackUrl?: string; scale?: number }[];
+  images: { url: string; fallbackUrl?: string; thumbnailUrl?: string; scale?: number }[];
   alt: string;
   appearance?: "default" | "product";
 }
@@ -130,12 +131,10 @@ export function ProductGallery({ images, alt, appearance = "default" }: ProductG
       data-testid="product-gallery-indicator-scroll"
       className={cn(
         "max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:none]",
-        appearance === "product"
-          ? "absolute -bottom-1 left-1/2 z-10 max-w-[calc(100%-3rem)] -translate-x-1/2"
-          : "mt-3 w-full"
+        appearance === "product" ? "mt-2 w-full p-1" : "mt-3 w-full"
       )}
     >
-      <div className="mx-auto flex w-max items-center">
+      <div className={cn("relative flex w-max items-center", appearance === "product" ? "gap-2" : "mx-auto")}>
         {images.map((image, i) => (
           // The button keeps a real 44px target while the visual dot
           // remains compact. The surrounding w-max row scrolls locally.
@@ -146,23 +145,21 @@ export function ProductGallery({ images, alt, appearance = "default" }: ProductG
             onClick={() => carousel.select(i)}
             aria-label={`Показать фото ${i + 1}`}
             aria-current={i === index}
-            className="grid h-11 w-11 place-items-center transition-transform duration-fast ease-ui active:scale-90"
+            className={cn(
+              "transition-transform duration-fast ease-ui active:scale-90",
+              appearance === "product"
+                ? cn("relative aspect-4/3 w-18 overflow-hidden rounded-xl border bg-product-surface sm:w-22 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-product-accent", i === index ? "border-product-accent ring-1 ring-product-accent" : "border-product-separator hover:border-product-accent")
+                : "grid h-11 w-11 place-items-center"
+            )}
           >
-            {/* Keep the dot's layout width fixed; only its scale changes. */}
-            <span
-              className={cn(
+            {appearance === "product" ? (
+              <ImageFallback src={image.thumbnailUrl || image.url} fallbackSrc={image.fallbackUrl || image.url} alt="" sizes="88px" loading="lazy" unoptimized />
+            ) : (
+              <span className={cn(
                 "block h-2 w-6 rounded-full transition-[scale,background-color] duration-fast ease-ui",
-                appearance === "product" && "drop-shadow-lg",
-                i === index
-                  ? cn("scale-x-100", appearance === "product" ? "bg-product-accent" : "bg-primary")
-                  : cn(
-                      "scale-x-[0.333]",
-                      appearance === "product"
-                        ? "bg-product-secondary/60 hover:bg-product-accent"
-                        : "bg-border hover:bg-primary-soft"
-                    )
-              )}
-            />
+                i === index ? "scale-x-100 bg-primary" : "scale-x-[0.333] bg-border hover:bg-primary-soft"
+              )} />
+            )}
           </button>
         ))}
       </div>
@@ -179,7 +176,7 @@ export function ProductGallery({ images, alt, appearance = "default" }: ProductG
           <motion.div
             className={cn(
               "relative aspect-4/3 w-full touch-pan-y overflow-hidden",
-              appearance === "product" ? "rounded-[20px]" : "rounded-xl border border-border bg-muted/40"
+              appearance === "product" ? "rounded-2xl border border-product-separator bg-product-surface" : "rounded-xl border border-border bg-muted/40"
             )}
             drag={hasMultiple && isTouchDevice ? "x" : false}
             dragConstraints={{ left: 0, right: 0 }}
@@ -229,7 +226,7 @@ export function ProductGallery({ images, alt, appearance = "default" }: ProductG
                 aria-label="Предыдущее фото"
                 className={cn(
                   "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-primary-foreground shadow-sm transition-[background-color,scale] duration-fast ease-ui hover:bg-primary-hover active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-                  appearance === "product" ? "-left-[22px] bg-product-accent" : "left-3 bg-primary"
+                  appearance === "product" ? "left-1.5 bg-product-accent sm:-left-[22px]" : "left-3 bg-primary"
                 )}
               >
                 <ChevronLeft aria-hidden="true" className="h-5 w-5" />
@@ -240,7 +237,7 @@ export function ProductGallery({ images, alt, appearance = "default" }: ProductG
                 aria-label="Следующее фото"
                 className={cn(
                   "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-primary-foreground shadow-sm transition-[background-color,scale] duration-fast ease-ui hover:bg-primary-hover active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-                  appearance === "product" ? "-right-[22px] bg-product-accent" : "right-3 bg-primary"
+                  appearance === "product" ? "right-1.5 bg-product-accent sm:-right-[22px]" : "right-3 bg-primary"
                 )}
               >
                 <ChevronRight aria-hidden="true" className="h-5 w-5" />
@@ -248,11 +245,10 @@ export function ProductGallery({ images, alt, appearance = "default" }: ProductG
             </>
           )}
 
-          {appearance === "product" && indicators}
         </div>
       </MotionConfig>
 
-      {appearance === "default" && indicators}
+      {indicators}
       {zoomedIndex !== null && <ImageLightbox images={images} startIndex={zoomedIndex} alt={alt} onClose={closeZoom} />}
     </div>
   );

@@ -58,7 +58,7 @@ export default async function DirectCategoryProductPage({ params }: ProductPageP
         { label: product.name },
       ]}
     >
-      <ProductDetail product={product} />
+      <ProductDetail product={product} canonicalPath={canonicalPath} />
     </CatalogPageShell>
   );
 }

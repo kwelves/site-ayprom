@@ -61,7 +61,7 @@ export default async function BrandProductPage({ params }: ProductPageProps) {
         { label: product.name },
       ]}
     >
-      <ProductDetail product={product} />
+      <ProductDetail product={product} canonicalPath={canonicalPath} />
     </CatalogPageShell>
   );
 }

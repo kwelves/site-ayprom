@@ -633,6 +633,28 @@ export async function updateProduct(
   });
 }
 
+export async function updateProductDetailVisibility(
+  productId: string,
+  _prevState: FormActionState,
+  formData: FormData
+): Promise<FormActionState> {
+  return runFormAction(async () => {
+    await requireAdminSession();
+    if (!isUuid(productId)) throw new Error("Товар не найден.");
+
+    const supabase = createAdminClient();
+    const { error } = await supabase.from("product_detail_visibility").upsert({
+      product_id: productId,
+      show_availability: formData.get("show_availability") === "on",
+      show_article: formData.get("show_article") === "on",
+      show_brands: formData.get("show_brands") === "on",
+    });
+    if (error) throw error;
+
+    revalidatePublicSite();
+  });
+}
+
 export async function deleteProduct(slug: string, redirectAfterDelete = true): Promise<void> {
   await requireAdminSession();
   const supabase = createAdminClient();

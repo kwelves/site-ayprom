@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Reveal } from "@/components/motion/Reveal";
 import { HoverBorderGrid } from "@/components/motion/HoverBorderGrid";
 import { ProductGallery } from "@/components/catalog/ProductGallery";
 import { ProductCard } from "@/components/catalog/ProductCard";
@@ -10,96 +9,132 @@ import { getProducts } from "@/lib/queries/products";
 import { getCategoryBrandSlugs } from "@/lib/queries/category-brands";
 import { getDirectProductCategorySlugs } from "@/lib/queries/categories";
 import { getVehicleTypes } from "@/lib/queries/vehicle-types";
+import { getBrands } from "@/lib/queries/brands";
 import { getProductHref } from "@/lib/product-href";
 import { preloadGalleryImages } from "@/lib/preload-gallery-images";
+import { getSiteUrl } from "@/lib/site-url";
+import { WHATSAPP_HREF } from "@/lib/whatsapp";
+import { defaultProductDetailVisibility } from "@/lib/product-detail-visibility";
+import type { ProductAvailability } from "@/lib/admin/product-availability";
 import type { Product } from "@/types/catalog";
 
-// Shared product-detail render, used by both the subcategory-path and the
-// brand-path product routes so the page looks identical regardless of which
-// navigation route reached it. Every optional block (characteristics) is
-// omitted entirely when its data is missing, so a partially-filled product
-// never renders empty sections.
-//
-// Article, long description, brand "Совместимость" and the "Уточнить наличие"
-// CTA are deliberately not rendered — the page shows title, short
-// description, characteristics, the "Подходит для" vehicle-type pills, and
-// photos. The underlying Product fields (article, description,
-// compatibleBrands) and their admin inputs are untouched, so this is
-// reversible without a data migration.
-//
-// No category/subcategory breadcrumb-style eyebrow here — the page's real
-// Breadcrumb (in the shared layout) already shows that path, so repeating
-// it here would just be duplicate noise above the title.
-export async function ProductDetail({ product }: { product: Product }) {
+const availabilityDetails = {
+  in_stock: { label: "В наличии", tone: "bg-success-surface text-success" },
+  out_of_stock: { label: "Нет в наличии", tone: "bg-danger-surface text-danger" },
+  unclear: { label: "Наличие уточняйте", tone: "bg-warning-surface text-warning" },
+} satisfies Record<ProductAvailability, { label: string; tone: string }>;
+
+function CompatibilityRow({ title, entries }: { title: string; entries: { name: string; href: string }[] }) {
+  if (!entries.length) return null;
+
+  return (
+    <div className="mt-3 grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline">
+      <h3 className="text-sm font-medium text-product-secondary">{title}</h3>
+      <ul className="flex flex-wrap gap-2">
+        {entries.map(({ name, href }) => (
+          <li key={href}>
+            <Link href={href} className="inline-flex min-h-9 items-center rounded-full border border-product-accent/15 bg-product-accent/5 px-3 py-1 text-sm font-semibold text-product-accent hover:border-product-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-product-accent">
+              {name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export async function ProductDetail({ product, canonicalPath }: { product: Product; canonicalPath: string }) {
+  const visibility = product.detailVisibility ?? defaultProductDetailVisibility;
   const relatedFilter = product.subcategory
     ? { categorySlug: product.category, subcategorySlug: product.subcategory }
     : { categorySlug: product.category, brandSlug: product.compatibleBrands[0] };
-  const [relatedPage, categoryBrandSlugs, directProductCategorySlugs, allVehicleTypes] = await Promise.all([
+  const [relatedPage, categoryBrandSlugs, directProductCategorySlugs, allVehicleTypes, allBrands] = await Promise.all([
     getProducts({ ...relatedFilter, pageSize: 5 }),
     getCategoryBrandSlugs(),
     getDirectProductCategorySlugs(),
-    getVehicleTypes(),
+    product.vehicleTypes.length ? getVehicleTypes() : [],
+    visibility.show_brands && product.compatibleBrands.length ? getBrands() : [],
   ]);
-  const productVehicleTypes = allVehicleTypes.filter((vehicleType) => product.vehicleTypes.includes(vehicleType.slug));
+  const vehicleTypes = allVehicleTypes
+    .filter(({ slug }) => product.vehicleTypes.includes(slug))
+    .map(({ slug, name }) => ({ name, href: "/catalog/vehicle-type/" + slug }));
+  const brands = allBrands
+    .filter(({ slug }) => product.compatibleBrands.includes(slug))
+    .map(({ slug, name }) => ({ name, href: "/catalog/brand/" + slug }));
   const relatedProducts = relatedPage.items.filter((item) => item.slug !== product.slug).slice(0, 4);
   preloadGalleryImages(product.images);
+  const characteristics = product.characteristics?.filter(({ attribute, value }) => attribute.trim() && value.trim()) ?? [];
+  const article = visibility.show_article ? product.article?.trim() : undefined;
+  const status = visibility.show_availability ? availabilityDetails[product.availability ?? "unclear"] : undefined;
+  const shortDescription = product.shortDescription.trim();
+  const description = product.description?.trim();
+  const productUrl = new URL(canonicalPath, getSiteUrl()).href;
+  const orderMessage = `Здравствуйте! Интересует ${product.name} (${productUrl})`;
+  const helpMessage = `Здравствуйте! Помогите подобрать гидравлику под мою технику. Смотрю: ${product.name}`;
+  const buttonClass = "inline-flex min-h-11 items-center justify-center rounded-xl border border-product-accent px-4 py-2 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-product-accent";
 
   return (
     <>
-      <header className="mb-6 sm:mb-8">
-        <h1 className="max-w-4xl text-balance text-3xl font-bold tracking-tight text-product-ink lg:text-4xl">{product.name}</h1>
-        {product.shortDescription && <p className="mt-3 max-w-3xl text-pretty text-product-secondary">{product.shortDescription}</p>}
-      </header>
-
-      <div className="grid gap-5 lg:grid-cols-2 lg:items-stretch lg:gap-10 xl:gap-14">
-        <Reveal className="h-full">
-          <ProductGallery images={product.images} alt={product.name} appearance="product" />
-        </Reveal>
-
-        <Reveal className="h-full">
-          <section className="h-full lg:-translate-y-2" aria-labelledby="product-specs-title">
-            <h2 id="product-specs-title" className="mb-4 text-xl font-semibold tracking-tight text-product-ink">
-              Характеристики
-            </h2>
-            {product.characteristics && product.characteristics.length > 0 ? (
-              <dl className="space-y-0.5">
-                {product.characteristics.map((item, index) => (
-                  <div
-                    key={item.attribute}
-                    className={cn(
-                      "grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] items-center gap-x-3 rounded-lg px-3 py-2.5 text-sm leading-snug sm:gap-x-4 sm:px-4",
-                      index % 2 === 0 && "bg-product-row"
-                    )}
-                  >
-                    <dt className="font-medium text-product-secondary">{item.attribute}</dt>
-                    <dd className="font-semibold text-product-ink tabular-nums">{item.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="text-sm text-product-secondary">Характеристики уточняются.</p>
-            )}
-          </section>
-        </Reveal>
+      <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-10 xl:gap-12">
+        <ProductGallery images={product.images} alt={product.name} appearance="product" />
+        <div className="min-w-0">
+          <h1 className="max-w-[24ch] text-balance text-3xl font-bold tracking-tight text-product-ink sm:text-4xl xl:text-5xl">{product.name}</h1>
+          {(status || article) && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              {status && (
+                <span className={cn("inline-flex items-center gap-2 rounded-full px-2.5 py-1 font-semibold", status.tone)}>
+                  <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                  {status.label}
+                </span>
+              )}
+              {status && article && <span className="h-3 w-px bg-product-separator" aria-hidden="true" />}
+              {article && <span className="text-product-secondary">Арт: {article}</span>}
+            </div>
+          )}
+          {shortDescription && <p className="mt-4 text-product-secondary">{shortDescription}</p>}
+          <div className="mt-5">
+            <div className="grid gap-2 sm:flex sm:flex-wrap">
+              <a className={cn(buttonClass, "bg-product-accent text-white hover:bg-product-accent/90")} href={WHATSAPP_HREF + "?text=" + encodeURIComponent(orderMessage)} target="_blank" rel="noopener noreferrer">
+                {product.availability === "out_of_stock" ? "Уточнить сроки поставки" : "Узнать цену / Заказать"}
+              </a>
+              <a className={cn(buttonClass, "text-product-accent hover:bg-product-accent/5")} href={WHATSAPP_HREF + "?text=" + encodeURIComponent(helpMessage)} target="_blank" rel="noopener noreferrer">
+                Подобрать под мою технику
+              </a>
+            </div>
+            <p className="mt-2 text-xs text-product-secondary sm:text-sm">Отправка по Кыргызстану, Казахстану, СНГ и всему миру</p>
+          </div>
+          {characteristics.length > 0 && (
+            <section className="mt-6" aria-labelledby="product-specs-title">
+              <h2 id="product-specs-title" className="mb-2 text-lg font-semibold text-product-ink">Основные характеристики</h2>
+              <div className="overflow-hidden rounded-xl border border-product-separator">
+                <table className="w-full text-left text-sm leading-snug" aria-labelledby="product-specs-title">
+                  <tbody>
+                    {characteristics.map(({ attribute, value }, index) => (
+                      <tr key={attribute + "-" + index} className="odd:bg-product-row/60">
+                        <th scope="row" className="w-3/5 px-3 py-2.5 font-medium text-product-secondary">{attribute}</th>
+                        <td className="px-3 py-2.5 font-semibold break-words text-product-ink tabular-nums">{value}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </div>
       </div>
 
-      {productVehicleTypes.length > 0 && (
-        <section className="mt-5 flex items-center gap-5 rounded-[20px] bg-product-surface p-4 shadow-product-card xl:mt-6" aria-labelledby="product-vehicle-types-title">
-          <h2 id="product-vehicle-types-title" className="shrink-0 border-l-2 border-product-accent pl-3 text-product-body font-semibold text-product-ink">
-            Подходит для
-          </h2>
-          <ul className="flex min-w-0 flex-1 flex-nowrap items-center gap-4 overflow-x-auto overscroll-x-contain whitespace-nowrap [scrollbar-width:thin]">
-            {productVehicleTypes.map((vehicleType) => (
-              <li key={vehicleType.slug} className="shrink-0">
-                <Link
-                  href={`/catalog/vehicle-type/${vehicleType.slug}`}
-                  className="inline-flex min-h-11 items-center text-product-body font-medium text-product-accent underline decoration-product-accent/50 underline-offset-4 transition-colors duration-fast ease-ui hover:decoration-product-accent focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-product-accent focus-visible:ring-offset-2"
-                >
-                  {vehicleType.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
+      {(vehicleTypes.length > 0 || brands.length > 0) && (
+        <section className="mt-8 rounded-2xl border border-product-separator p-4 sm:p-5" aria-labelledby="product-compatibility-title">
+          <h2 id="product-compatibility-title" className="text-xl font-semibold text-product-ink">Совместимость</h2>
+          <CompatibilityRow title="Тип спецтехники:" entries={vehicleTypes} />
+          <CompatibilityRow title="Совместимые бренды:" entries={brands} />
+        </section>
+      )}
+
+      {description && (
+        <section className="mt-7 rounded-2xl border border-product-separator p-4 sm:p-5" aria-labelledby="product-description-title">
+          <h2 id="product-description-title" className="text-xl font-semibold text-product-ink">Описание</h2>
+          <p className="mt-3 whitespace-pre-wrap text-product-secondary [overflow-wrap:anywhere]">{description}</p>
         </section>
       )}
 
@@ -107,9 +142,7 @@ export async function ProductDetail({ product }: { product: Product }) {
 
       {relatedProducts.length > 0 && (
         <section className="mt-10 sm:mt-12" aria-labelledby="related-products-title">
-          <h2 id="related-products-title" className="text-xl font-semibold text-product-ink">
-            Похожие товары
-          </h2>
+          <h2 id="related-products-title" className="text-xl font-semibold text-product-ink">Похожие товары</h2>
           <HoverBorderGrid className="mt-6">
             <div className={cn("grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4", CARD_GRID_GAP_CLASSNAME)}>
               {relatedProducts.map((relatedProduct) => (
