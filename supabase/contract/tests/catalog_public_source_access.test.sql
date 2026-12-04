@@ -12,6 +12,8 @@ select ok(not has_table_privilege('anon','public.product_brands','SELECT'), 'ano
 select ok(not has_table_privilege('authenticated','public.product_brands','SELECT'), 'authenticated cannot read editable product brands');
 select ok(not has_table_privilege('anon','public.product_characteristics','SELECT'), 'anon cannot read editable characteristics');
 select ok(not has_table_privilege('authenticated','public.product_characteristics','SELECT'), 'authenticated cannot read editable characteristics');
+select ok(not has_table_privilege('anon','public.product_detail_visibility','SELECT'), 'anon cannot read editable product visibility');
+select ok(not has_table_privilege('authenticated','public.product_detail_visibility','SELECT'), 'authenticated cannot read editable product visibility');
 select ok(not has_table_privilege('anon','public.product_images','SELECT'), 'anon cannot read editable images');
 select ok(not has_table_privilege('authenticated','public.product_images','SELECT'), 'authenticated cannot read editable images');
 select ok(not has_table_privilege('anon','public.product_vehicle_types','SELECT'), 'anon cannot read editable product vehicles');

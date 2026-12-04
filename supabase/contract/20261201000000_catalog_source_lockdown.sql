@@ -17,6 +17,13 @@ REVOKE ALL ON TABLE public.categories FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.category_brands FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.product_brands FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.product_characteristics FROM PUBLIC, anon, authenticated;
+DO $visibility$
+BEGIN
+  IF to_regclass('public.product_detail_visibility') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public.product_detail_visibility FROM PUBLIC, anon, authenticated;
+  END IF;
+END;
+$visibility$;
 REVOKE ALL ON TABLE public.product_images FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.product_vehicle_types FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.products FROM PUBLIC, anon, authenticated;
