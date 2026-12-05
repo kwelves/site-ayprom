@@ -3,7 +3,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeEntrySequence, useHomeEntrySequence } from "@/components/home/HomeEntrySequence";
-import { DURATION } from "@/lib/motion";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -22,7 +21,7 @@ function Probe() {
   return (
     <>
       <output data-testid="probe" data-content-visible={String(sequence.contentVisible)} />
-      <button type="button" data-testid="reveal-header" onClick={sequence.revealHeader}>
+      <button type="button" data-testid="reveal-video" onClick={sequence.revealVideo}>
         hero
       </button>
     </>
@@ -122,28 +121,28 @@ describe("предел показа заставки главной", () => {
     });
   });
 
-  it("успешный сценарий заканчивается заметно раньше дедлайна", async () => {
+  it("показывает затемнённое видео с логотипом, затем 1,5 секунды только видео", async () => {
     const view = renderSequence();
     await act(async () => {});
+    const overlay = () => view.container.querySelector("[data-home-intro-phase]");
 
-    // Hero подтвердил движение и открыл шапку — обычный путь, без ожидания
-    // предельного срока.
-    act(() => {
-      screen.getByTestId("reveal-header").click();
-    });
+    act(() => screen.getByTestId("reveal-video").click());
+    expect(overlay()?.getAttribute("data-home-intro-phase")).toBe("dimmed");
+    expect(bootLocked(view.container)).toMatchObject({ overlay: false, inert: true, contentVisible: false });
 
-    // Заставка гаснет своим переходом, содержимое открывается следом.
-    act(() => {
-      vi.advanceTimersByTime(DURATION.base * 1000 + 80);
-    });
+    act(() => vi.advanceTimersByTime(320));
+    expect(overlay()?.getAttribute("data-home-intro-phase")).toBe("clearing");
+    act(() => vi.advanceTimersByTime(360));
+    expect(overlay()).toBeNull();
 
-    const state = bootLocked(view.container);
-    expect(state).toEqual({
+    act(() => vi.advanceTimersByTime(1_499));
+    expect(bootLocked(view.container)).toMatchObject({ inert: true, contentVisible: false });
+    act(() => vi.advanceTimersByTime(1));
+    expect(bootLocked(view.container)).toEqual({
       overlay: false,
       inert: false,
       ariaHidden: false,
       contentVisible: true,
     });
-    expect(DURATION.base * 1000 + 80).toBeLessThan(BOOT_DEADLINE_MS);
   });
 });

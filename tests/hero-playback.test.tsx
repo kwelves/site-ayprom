@@ -10,13 +10,13 @@ vi.mock("next/link", () => ({
 }));
 const entrySequence = vi.hoisted(() => ({
   revealVideo: vi.fn(),
-  revealHeader: vi.fn(),
+  skipIntro: vi.fn(),
 }));
 
 vi.mock("@/components/home/HomeEntrySequence", () => ({
   useHomeEntrySequence: () => ({
     revealVideo: entrySequence.revealVideo,
-    revealHeader: entrySequence.revealHeader,
+    skipIntro: entrySequence.skipIntro,
     contentVisible: true,
   }),
 }));
@@ -104,7 +104,7 @@ beforeEach(() => {
   pause.mockReset();
   load.mockReset();
   entrySequence.revealVideo.mockReset();
-  entrySequence.revealHeader.mockReset();
+  entrySequence.skipIntro.mockReset();
   setVisibility("visible");
   // Рамка качественной ступени выбирается тем же медиавыражением, что и
   // стартовая; в jsdom `matchMedia` нет вовсе.

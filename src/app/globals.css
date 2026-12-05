@@ -587,6 +587,18 @@ a {
   }
 }
 
+[data-hero-copy="waiting"] > .hero-entry-item {
+  opacity: 0;
+  translate: -24px 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-hero-copy="visible"] > .hero-entry-item {
+    transition: opacity 320ms var(--ease-ui), translate 320ms var(--ease-ui);
+    transition-delay: var(--hero-entry-delay, 0ms);
+  }
+}
+
 /*
  * Кадры для токенов --animate-* выше. Анимируются только `opacity` и
  * `translate`/`scale` — композитные свойства, они не трогают раскладку.
