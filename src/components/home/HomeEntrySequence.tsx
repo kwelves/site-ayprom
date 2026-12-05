@@ -1,23 +1,22 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { SiteLoadingIndicator } from "@/components/site/SiteLoadingIndicator";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { cn } from "@/lib/utils";
 
-type HomeEntryPhase = "loading" | "dimmed" | "clearing" | "video" | "content";
+type HomeEntryPhase = "loading" | "ring-exit" | "video-entry" | "dimmed" | "clearing" | "video" | "content";
+type OverlayPhase = Exclude<HomeEntryPhase, "video" | "content">;
 
-// Bound the wait for playback separately from the successful intro.
-const VIDEO_START_DEADLINE_MS = 1_500;
-const BLUE_FADE_MS = 320;
-const DARK_FADE_MS = 360;
-const VIDEO_ONLY_MS = 1_500;
+const RING_FILL_MS = 1_500;
+const INTRO_TRANSITION_MS = 300;
+const DIMMED_VIDEO_MS = 700;
+const VIDEO_ONLY_MS = 800;
 
 interface HomeEntrySequenceValue {
-  /** Start the intro after the hero video visibly starts playing. */
-  revealVideo: () => void;
-  skipIntro: () => void;
+  reportVideoPlaying: () => void;
+  reportVideoError: () => void;
   /** Hydration-safe route state for server-rendered children of this provider. */
   isHomeRoute: boolean;
   headerVisible: boolean;
@@ -25,8 +24,8 @@ interface HomeEntrySequenceValue {
 }
 
 const HomeEntrySequenceContext = createContext<HomeEntrySequenceValue>({
-  revealVideo: () => undefined,
-  skipIntro: () => undefined,
+  reportVideoPlaying: () => undefined,
+  reportVideoError: () => undefined,
   isHomeRoute: false,
   headerVisible: true,
   contentVisible: true,
@@ -35,8 +34,7 @@ const HomeEntrySequenceContext = createContext<HomeEntrySequenceValue>({
 /**
  * Coordinates the home page's first-view hierarchy without changing the
  * positioning of its layers. Other routes remain
- * visible immediately. The video itself owns the signal so a decoded frame,
- * rather than an arbitrary timeout, starts the sequence.
+ * visible immediately. The video confirms playback before the blue screen exits.
  */
 export function HomeEntrySequence({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -48,10 +46,9 @@ export function HomeEntrySequence({ children }: { children: React.ReactNode }) {
   // route-specific state before paint while the opaque boot overlay is up.
   const [sequenceArmed, setSequenceArmed] = useState(false);
   const [phase, setPhase] = useState<HomeEntryPhase>("loading");
+  const videoPlaying = useRef(false);
   // The shared layout stays mounted between routes. Replay only on a fresh visit to home.
-  const [initialBootComplete, setInitialBootComplete] = useState(false);
-  const isInitialHomeBoot = isHome && !initialBootComplete;
-  const bootContentLocked = sequenceArmed && isInitialHomeBoot;
+  const bootContentLocked = sequenceArmed && isHome && phase !== "content";
 
   useLayoutEffect(() => {
     if (!bootContentLocked) return;
@@ -79,58 +76,57 @@ export function HomeEntrySequence({ children }: { children: React.ReactNode }) {
     // Mark the lifecycle guard before the next paint after leaving home. A
     // microtask keeps the update out of the effect's synchronous body while
     // still completing before a new user navigation can render `/` again.
-    if (!pathname || isHome || initialBootComplete) return;
+    if (!pathname || isHome) return;
 
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) setInitialBootComplete(true);
+      if (!cancelled) setPhase("content");
     });
     return () => {
       cancelled = true;
     };
-  }, [initialBootComplete, isHome, pathname]);
+  }, [isHome, pathname]);
 
-  const skipIntro = useCallback(() => {
-    setPhase("content");
-    setInitialBootComplete(true);
+  const reportVideoPlaying = useCallback(() => {
+    videoPlaying.current = true;
   }, []);
 
-  const revealVideo = useCallback(() => {
-    if (!isInitialHomeBoot) return;
-    if (prefersReducedMotion) {
-      skipIntro();
-      return;
-    }
-    setPhase((current) => (current === "loading" ? "dimmed" : current));
-  }, [isInitialHomeBoot, prefersReducedMotion, skipIntro]);
+  const reportVideoError = useCallback(() => {
+    videoPlaying.current = false;
+    setPhase((current) => (current === "loading" || current === "ring-exit" ? current : "content"));
+  }, []);
 
-  useEffect(() => {
-    if (!isInitialHomeBoot || !sequenceArmed) return;
+  useLayoutEffect(() => {
+    if (!bootContentLocked) return;
     if (prefersReducedMotion) {
-      const timer = window.setTimeout(skipIntro, 0);
+      const timer = window.setTimeout(() => setPhase("content"), 0);
       return () => window.clearTimeout(timer);
     }
     const stages = {
-      loading: [VIDEO_START_DEADLINE_MS, skipIntro],
-      dimmed: [BLUE_FADE_MS, () => setPhase("clearing")],
-      clearing: [DARK_FADE_MS, () => setPhase("video")],
-      video: [VIDEO_ONLY_MS, skipIntro],
+      loading: [RING_FILL_MS, "ring-exit"],
+      "ring-exit": [INTRO_TRANSITION_MS, "video-entry"],
+      "video-entry": [INTRO_TRANSITION_MS, "dimmed"],
+      dimmed: [DIMMED_VIDEO_MS, "clearing"],
+      clearing: [INTRO_TRANSITION_MS, "video"],
+      video: [VIDEO_ONLY_MS, "content"],
     } as const;
-    if (phase === "content") return;
-    const [duration, advance] = stages[phase];
-    const timer = window.setTimeout(advance, duration);
+    const [duration, nextPhase] = stages[phase];
+    const timer = window.setTimeout(() => {
+      // If playback is unavailable, open the page after the ring finishes.
+      setPhase(nextPhase === "video-entry" && !videoPlaying.current ? "content" : nextPhase);
+    }, duration);
     return () => window.clearTimeout(timer);
-  }, [isInitialHomeBoot, sequenceArmed, phase, prefersReducedMotion, skipIntro]);
+  }, [bootContentLocked, phase, prefersReducedMotion]);
 
   const value = useMemo<HomeEntrySequenceValue>(
     () => ({
-      revealVideo,
-      skipIntro,
+      reportVideoPlaying,
+      reportVideoError,
       isHomeRoute: sequenceArmed && isHome,
       headerVisible: !bootContentLocked,
       contentVisible: !bootContentLocked,
     }),
-    [revealVideo, skipIntro, sequenceArmed, isHome, bootContentLocked],
+    [reportVideoPlaying, reportVideoError, sequenceArmed, isHome, bootContentLocked],
   );
 
   return (
@@ -151,13 +147,14 @@ export function HomeEntrySequence({ children }: { children: React.ReactNode }) {
       >
         {children}
       </div>
-      {bootContentLocked && phase !== "video" && phase !== "content" && <HomeBootOverlay phase={phase} />}
+      {bootContentLocked && phase !== "video" && <HomeBootOverlay phase={phase} />}
     </HomeEntrySequenceContext.Provider>
   );
 }
 
-function HomeBootOverlay({ phase }: { phase: "loading" | "dimmed" | "clearing" }) {
+function HomeBootOverlay({ phase }: { phase: OverlayPhase }) {
   const loading = phase === "loading";
+  const blueVisible = loading || phase === "ring-exit";
   return (
     <div
       data-home-intro-phase={phase}
@@ -165,16 +162,21 @@ function HomeBootOverlay({ phase }: { phase: "loading" | "dimmed" | "clearing" }
         "fixed inset-0 z-[100] flex items-center justify-center px-6 transition-opacity ease-ui",
         phase === "clearing" && "opacity-0",
       )}
-      style={{ transitionDuration: `${DARK_FADE_MS}ms` }}
+      style={{ transitionDuration: `${INTRO_TRANSITION_MS}ms` }}
       role={loading ? "status" : undefined}
       aria-hidden={!loading || undefined}
     >
       <div className="absolute inset-0 bg-inverse/85" />
       <div
-        className={cn("absolute inset-0 bg-brand transition-opacity ease-ui", !loading && "opacity-0")}
-        style={{ transitionDuration: `${BLUE_FADE_MS}ms` }}
+        className={cn("absolute inset-0 bg-brand transition-opacity ease-ui", !blueVisible && "opacity-0")}
+        style={{ transitionDuration: `${INTRO_TRANSITION_MS}ms` }}
       />
-      <SiteLoadingIndicator loading={loading} />
+      <SiteLoadingIndicator
+        loading={loading}
+        enlarged={!blueVisible}
+        fillDurationMs={RING_FILL_MS}
+        transitionMs={INTRO_TRANSITION_MS}
+      />
     </div>
   );
 }

@@ -147,6 +147,7 @@
   --animate-attention-pulse: attention-pulse 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   /* Indeterminate bar for the initial public-route loading screen. */
   --animate-site-loading-progress: site-loading-progress 1.1s linear infinite;
+  --animate-site-loading-fill: site-loading-fill 1.5s linear both;
 
   /*
    * WhatsApp — фирменный зелёный самого мессенджера, вне синей палитры сайта.
@@ -594,7 +595,7 @@ a {
 
 @media (prefers-reduced-motion: no-preference) {
   [data-hero-copy="visible"] > .hero-entry-item {
-    transition: opacity 320ms var(--ease-ui), translate 320ms var(--ease-ui);
+    transition: opacity 400ms var(--ease-ui), translate 400ms var(--ease-ui);
     transition-delay: var(--hero-entry-delay, 0ms);
   }
 }
@@ -707,6 +708,15 @@ a {
   }
   to {
     translate: 250% 0;
+  }
+}
+
+@keyframes site-loading-fill {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 

@@ -17,7 +17,7 @@ export function WhatsAppBadge() {
     <div
       aria-hidden={!contentVisible || undefined}
       inert={!contentVisible}
-      className={`fixed z-[60] ${isHomeRoute && contentVisible ? "motion-safe:transition-[opacity,translate] motion-safe:duration-[320ms] motion-safe:delay-[180ms] ease-ui" : ""} ${contentVisible ? "" : "-translate-x-6 opacity-0"}`}
+      className={`fixed z-[60] ${isHomeRoute && contentVisible ? "motion-safe:transition-[opacity,translate] motion-safe:duration-[400ms] motion-safe:delay-[400ms] ease-ui" : ""} ${contentVisible ? "" : "-translate-x-6 opacity-0"}`}
       style={{
         right: "max(1rem, env(safe-area-inset-right))",
         bottom: "max(1rem, env(safe-area-inset-bottom))",
