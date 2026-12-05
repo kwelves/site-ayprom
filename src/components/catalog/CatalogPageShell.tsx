@@ -40,7 +40,7 @@ export function CatalogPageShell({ items = [], canonicalPath, children, appearan
         <StructuredData data={buildBreadcrumbStructuredData(breadcrumbs, canonicalPath)} />
       ) : null}
       {isProduct ? (
-        <div className="bg-product-surface text-product-ink">{content}</div>
+        <div className="@container bg-product-surface text-product-ink">{content}</div>
       ) : content}
     </>
   );
