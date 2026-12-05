@@ -55,7 +55,7 @@ export default async function SubcategoryProductPage({ params }: ProductPageProp
         { label: product.name },
       ]}
     >
-      <ProductDetail product={product} />
+      <ProductDetail product={product} canonicalPath={canonicalPath} />
     </CatalogPageShell>
   );
 }

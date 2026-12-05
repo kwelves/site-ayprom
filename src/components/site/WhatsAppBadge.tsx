@@ -1,5 +1,4 @@
-const WHATSAPP_NUMBER = "996500461155";
-const WHATSAPP_HREF = `https://wa.me/${WHATSAPP_NUMBER}`;
+import { WHATSAPP_HREF } from "@/lib/whatsapp";
 
 /**
  * Закреплённая кнопка чата WhatsApp — видна на любой странице сайта, поверх

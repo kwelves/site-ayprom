@@ -6,6 +6,7 @@ import { getAllSubcategories } from "@/lib/queries/subcategories";
 import { getBrands } from "@/lib/queries/brands";
 import { getVehicleTypes } from "@/lib/queries/vehicle-types";
 import { ProductForm } from "@/components/admin/ProductForm";
+import { ProductVisibilityForm } from "@/components/admin/product-form/ProductVisibilityForm";
 
 export const revalidate = 0;
 
@@ -41,13 +42,16 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
   }
 
   return (
-    <ProductForm
-      mode="edit"
-      product={product}
-      categories={categories}
-      subcategories={subcategories}
-      brands={brands}
-      vehicleTypes={vehicleTypes}
-    />
+    <>
+      <ProductVisibilityForm productId={product.id} initialVisibility={product.detailVisibility} />
+      <ProductForm
+        mode="edit"
+        product={product}
+        categories={categories}
+        subcategories={subcategories}
+        brands={brands}
+        vehicleTypes={vehicleTypes}
+      />
+    </>
   );
 }
