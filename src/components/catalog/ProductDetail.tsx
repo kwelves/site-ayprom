@@ -16,7 +16,7 @@ import { getSiteUrl } from "@/lib/site-url";
 import { WHATSAPP_HREF } from "@/lib/whatsapp";
 import { defaultProductDetailVisibility } from "@/lib/product-detail-visibility";
 import type { ProductAvailability } from "@/lib/admin/product-availability";
-import type { Product } from "@/types/catalog";
+import type { Brand, Product, VehicleType } from "@/types/catalog";
 
 const availabilityDetails = {
   in_stock: { label: "В наличии", tone: "bg-success-surface text-success" },
@@ -24,22 +24,62 @@ const availabilityDetails = {
   unclear: { label: "Наличие уточняйте", tone: "bg-warning-surface text-warning" },
 } satisfies Record<ProductAvailability, { label: string; tone: string }>;
 
-function CompatibilityRow({ title, entries }: { title: string; entries: { name: string; href: string }[] }) {
-  if (!entries.length) return null;
+function VehicleTypesSection({ vehicleTypes }: { vehicleTypes: VehicleType[] }) {
+  if (!vehicleTypes.length) return null;
 
   return (
-    <div className="mt-3 grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline">
-      <h3 className="text-sm font-medium text-product-secondary">{title}</h3>
-      <ul className="flex flex-wrap gap-2">
-        {entries.map(({ name, href }) => (
-          <li key={href}>
-            <Link href={href} className="inline-flex min-h-9 items-center rounded-full border border-product-accent/15 bg-product-accent/5 px-3 py-1 text-sm font-semibold text-product-accent hover:border-product-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-product-accent">
+    <section className="vehicle-showcase-surface rounded-2xl p-4 sm:p-5" aria-labelledby="product-vehicle-types-title">
+      <h2 id="product-vehicle-types-title" className="text-lg font-semibold text-inverse-foreground">Тип спецтехники</h2>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {vehicleTypes.map(({ slug, name }) => (
+          <li key={slug} className="max-w-full">
+            <Link
+              href={`/catalog/vehicle-type/${slug}`}
+              className="inline-flex min-h-10 items-center rounded-full border border-inverse-foreground/20 bg-inverse-foreground/10 px-3 py-1.5 text-sm font-semibold text-inverse-foreground hover:bg-inverse-foreground/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inverse-foreground [overflow-wrap:anywhere]"
+            >
               {name}
             </Link>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
+  );
+}
+
+function CompatibleBrandsSection({ brands }: { brands: Brand[] }) {
+  if (!brands.length) return null;
+
+  return (
+    <section className="px-4 sm:px-5" aria-labelledby="product-compatible-brands-title">
+      <h2 id="product-compatible-brands-title" className="text-lg font-semibold text-product-ink">Совместимые бренды</h2>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {brands.map(({ slug, name, logo, logoScale }) => (
+          <li key={slug} className="max-w-full">
+            <Link
+              href={`/catalog/brand/${slug}`}
+              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-product-separator bg-product-row px-3 py-2 text-sm font-semibold text-product-ink hover:border-product-accent/40 hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-product-accent"
+            >
+              {logo && (
+                <span className="grid h-5 w-7 shrink-0 place-items-center overflow-hidden" aria-hidden="true">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- use the original brand logos, including SVGs */}
+                  <img
+                    src={logo}
+                    alt=""
+                    width={28}
+                    height={20}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-contain p-px"
+                    style={logoScale ? { transform: `scale(${logoScale})` } : undefined}
+                  />
+                </span>
+              )}
+              <span className="[overflow-wrap:anywhere]">{name}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -55,12 +95,8 @@ export async function ProductDetail({ product, canonicalPath }: { product: Produ
     product.vehicleTypes.length ? getVehicleTypes() : [],
     visibility.show_brands && product.compatibleBrands.length ? getBrands() : [],
   ]);
-  const vehicleTypes = allVehicleTypes
-    .filter(({ slug }) => product.vehicleTypes.includes(slug))
-    .map(({ slug, name }) => ({ name, href: "/catalog/vehicle-type/" + slug }));
-  const brands = allBrands
-    .filter(({ slug }) => product.compatibleBrands.includes(slug))
-    .map(({ slug, name }) => ({ name, href: "/catalog/brand/" + slug }));
+  const vehicleTypes = allVehicleTypes.filter(({ slug }) => product.vehicleTypes.includes(slug));
+  const brands = allBrands.filter(({ slug }) => product.compatibleBrands.includes(slug));
   const relatedProducts = relatedPage.items.filter((item) => item.slug !== product.slug).slice(0, 4);
   preloadGalleryImages(product.images);
   const characteristics = product.characteristics?.filter(({ attribute, value }) => attribute.trim() && value.trim()) ?? [];
@@ -124,11 +160,10 @@ export async function ProductDetail({ product, canonicalPath }: { product: Produ
       </div>
 
       {(vehicleTypes.length > 0 || brands.length > 0) && (
-        <section className="mt-8 rounded-2xl border border-product-separator p-4 sm:p-5" aria-labelledby="product-compatibility-title">
-          <h2 id="product-compatibility-title" className="text-xl font-semibold text-product-ink">Совместимость</h2>
-          <CompatibilityRow title="Тип спецтехники:" entries={vehicleTypes} />
-          <CompatibilityRow title="Совместимые бренды:" entries={brands} />
-        </section>
+        <div className="mt-8 space-y-6">
+          <VehicleTypesSection vehicleTypes={vehicleTypes} />
+          <CompatibleBrandsSection brands={brands} />
+        </div>
       )}
 
       {description && (

@@ -741,6 +741,25 @@ a {
   }
 }
 
+.vehicle-showcase-surface {
+  background-color: #060b16;
+  background-image:
+    radial-gradient(ellipse at top, rgba(20, 116, 255, 0.16), transparent 60%),
+    linear-gradient(rgba(94, 152, 255, 0.042) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(94, 152, 255, 0.042) 1px, transparent 1px);
+  background-size: auto, 40px 40px, 40px 40px;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .card-hover-photo {
+    transition: scale var(--transition-duration-base) var(--ease-ui);
+  }
+
+  [data-hover-border-item]:hover .card-hover-photo {
+    scale: 1.045;
+  }
+}
+
 /*
  * Rotating "connected" glow on the vehicle-showcase product card
  * (VehicleShowcase/ProductPanel.tsx) — a conic-gradient border whose angle
