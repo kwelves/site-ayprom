@@ -41,6 +41,7 @@ describe("главная страница в поиске", () => {
 
     expect(markup).toContain(HOME_SEO_DESCRIPTION);
     expect(markup.match(/data-nosnippet=""/g)).toHaveLength(2);
-    expect(markup).toContain("г. Бишкек, пр. Дэн Сяопина, 457/1");
+    expect(markup).toContain("г. Бишкек, пр. Чуй 979");
+    expect(markup.match(/href="https:\/\/go\.2gis\.com\/NEFoK"/g)).toHaveLength(2);
   });
 });

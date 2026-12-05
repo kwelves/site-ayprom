@@ -92,7 +92,7 @@ export function ProductCard({
     <div
       data-hover-border-item
       className={cn(
-        "group relative flex h-full flex-col overflow-hidden transition-[box-shadow,scale] duration-fast ease-ui active:scale-[0.98] active:shadow-sm",
+        "relative flex h-full flex-col overflow-hidden transition-shadow duration-fast ease-ui active:shadow-sm",
         CARD_FRAME_CLASSNAME,
         isProductDetail && "rounded-[20px] border-0 bg-product-surface shadow-product-card",
       )}
@@ -127,7 +127,7 @@ export function ProductCard({
         {/* Инсет стоит на зоне выше, а не на <img> — почему именно так,
             расписано в card-system.ts. Здесь 4:3 получает ровно область
             изображения, поэтому её край совпадает с краем текста ниже. */}
-        <div className="relative aspect-4/3 w-full">
+        <div className="relative aspect-4/3 w-full overflow-hidden">
           <PreparedImageLayers
             images={product.images}
             alt={product.name}
@@ -135,6 +135,7 @@ export function ProductCard({
             unoptimized
             loading={deferImageLoading ? "lazy" : undefined}
             layerClassName="absolute inset-0"
+            imageClassName="card-hover-photo"
             carousel={carousel}
           />
         </div>

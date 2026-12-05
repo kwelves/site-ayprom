@@ -2,7 +2,9 @@ import Link from "next/link";
 import { HoverBorderGrid } from "@/components/motion/HoverBorderGrid";
 import { ProductGallery } from "@/components/catalog/ProductGallery";
 import { ProductCard } from "@/components/catalog/ProductCard";
+import { CompatibleBrandTicker } from "@/components/catalog/CompatibleBrandTicker";
 import { PtoNameplateGuide } from "@/components/catalog/PtoNameplateGuide";
+import { Container } from "@/components/ui/Container";
 import { CARD_GRID_GAP_CLASSNAME } from "@/lib/card-system";
 import { cn } from "@/lib/utils";
 import { getProducts } from "@/lib/queries/products";
@@ -16,7 +18,7 @@ import { getSiteUrl } from "@/lib/site-url";
 import { WHATSAPP_HREF } from "@/lib/whatsapp";
 import { defaultProductDetailVisibility } from "@/lib/product-detail-visibility";
 import type { ProductAvailability } from "@/lib/admin/product-availability";
-import type { Product } from "@/types/catalog";
+import type { Product, VehicleType } from "@/types/catalog";
 
 const availabilityDetails = {
   in_stock: { label: "В наличии", tone: "bg-success-surface text-success" },
@@ -24,22 +26,27 @@ const availabilityDetails = {
   unclear: { label: "Наличие уточняйте", tone: "bg-warning-surface text-warning" },
 } satisfies Record<ProductAvailability, { label: string; tone: string }>;
 
-function CompatibilityRow({ title, entries }: { title: string; entries: { name: string; href: string }[] }) {
-  if (!entries.length) return null;
+function VehicleTypesSection({ vehicleTypes }: { vehicleTypes: VehicleType[] }) {
+  if (!vehicleTypes.length) return null;
 
   return (
-    <div className="mt-3 grid gap-2 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline">
-      <h3 className="text-sm font-medium text-product-secondary">{title}</h3>
-      <ul className="flex flex-wrap gap-2">
-        {entries.map(({ name, href }) => (
-          <li key={href}>
-            <Link href={href} className="inline-flex min-h-9 items-center rounded-full border border-product-accent/15 bg-product-accent/5 px-3 py-1 text-sm font-semibold text-product-accent hover:border-product-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-product-accent">
-              {name}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <section className="product-full-width vehicle-showcase-surface py-5 sm:py-6" aria-labelledby="product-vehicle-types-title">
+      <Container>
+        <h2 id="product-vehicle-types-title" className="text-lg font-semibold text-inverse-foreground">Тип спецтехники</h2>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {vehicleTypes.map(({ slug, name }) => (
+            <li key={slug} className="max-w-full">
+              <Link
+                href={`/catalog/vehicle-type/${slug}`}
+                className="inline-flex min-h-11 items-center rounded-xl border border-inverse-foreground/20 bg-inverse-foreground/10 px-3 py-2 text-sm font-semibold text-inverse-foreground hover:bg-inverse-foreground/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inverse-foreground [overflow-wrap:anywhere]"
+              >
+                {name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Container>
+    </section>
   );
 }
 
@@ -55,12 +62,8 @@ export async function ProductDetail({ product, canonicalPath }: { product: Produ
     product.vehicleTypes.length ? getVehicleTypes() : [],
     visibility.show_brands && product.compatibleBrands.length ? getBrands() : [],
   ]);
-  const vehicleTypes = allVehicleTypes
-    .filter(({ slug }) => product.vehicleTypes.includes(slug))
-    .map(({ slug, name }) => ({ name, href: "/catalog/vehicle-type/" + slug }));
-  const brands = allBrands
-    .filter(({ slug }) => product.compatibleBrands.includes(slug))
-    .map(({ slug, name }) => ({ name, href: "/catalog/brand/" + slug }));
+  const vehicleTypes = allVehicleTypes.filter(({ slug }) => product.vehicleTypes.includes(slug));
+  const brands = allBrands.filter(({ slug }) => product.compatibleBrands.includes(slug));
   const relatedProducts = relatedPage.items.filter((item) => item.slug !== product.slug).slice(0, 4);
   preloadGalleryImages(product.images);
   const characteristics = product.characteristics?.filter(({ attribute, value }) => attribute.trim() && value.trim()) ?? [];
@@ -124,11 +127,10 @@ export async function ProductDetail({ product, canonicalPath }: { product: Produ
       </div>
 
       {(vehicleTypes.length > 0 || brands.length > 0) && (
-        <section className="mt-8 rounded-2xl border border-product-separator p-4 sm:p-5" aria-labelledby="product-compatibility-title">
-          <h2 id="product-compatibility-title" className="text-xl font-semibold text-product-ink">Совместимость</h2>
-          <CompatibilityRow title="Тип спецтехники:" entries={vehicleTypes} />
-          <CompatibilityRow title="Совместимые бренды:" entries={brands} />
-        </section>
+        <div className="mt-8 space-y-6">
+          <VehicleTypesSection vehicleTypes={vehicleTypes} />
+          {brands.length > 0 && <CompatibleBrandTicker brands={brands} />}
+        </div>
       )}
 
       {description && (

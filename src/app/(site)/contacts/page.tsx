@@ -6,7 +6,7 @@ import { Reveal } from "@/components/motion/Reveal";
 import { HoverBorderGrid } from "@/components/motion/HoverBorderGrid";
 import { StaggerGroup, StaggerItem } from "@/components/motion/Stagger";
 import { CARD_GRID_GAP_CLASSNAME } from "@/lib/card-system";
-import { CORPORATE_EMAIL } from "@/lib/contact-info";
+import { CORPORATE_ADDRESS, CORPORATE_EMAIL, CORPORATE_MAP_URL } from "@/lib/contact-info";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -37,7 +37,9 @@ const contactCards: ContactCard[] = [
     // карточек рассчитана на 2 и 3 колонки (6 штук), и лишняя карточка оставляла бы неполный ряд.
     content: (
       <>
-        <p className="text-card-foreground">г. Бишкек, пр. Дэн Сяопина, 457/1</p>
+        <a href={CORPORATE_MAP_URL} target="_blank" rel="noopener noreferrer" className={cn(linkClassName, "underline underline-offset-4")}>
+          {CORPORATE_ADDRESS}
+        </a>
         <p className="mt-1 font-normal text-muted-foreground">Пн–Сб, 09:00–18:00 · вс — выходной</p>
         <p className="mt-1 font-normal text-muted-foreground">Поставки: Кыргызстан и страны СНГ</p>
       </>

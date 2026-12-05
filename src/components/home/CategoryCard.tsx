@@ -26,7 +26,7 @@ export function CategoryCard({
       href={href}
       data-hover-border-item
       className={cn(
-        "group relative flex h-full flex-col overflow-hidden transition-transform duration-fast ease-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:scale-[0.98]",
+        "relative flex h-full flex-col overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         CARD_FRAME_CLASSNAME,
       )}
     >
@@ -34,7 +34,7 @@ export function CategoryCard({
           ровно 4:3, зазор одинаков с четырёх сторон, а край фотографии
           совпадает с краем подписи ниже. Подробнее — в card-system.ts. */}
       <div className={cn("w-full shrink-0 bg-muted/40", CARD_MEDIA_INSET_CLASSNAME)}>
-        <div className="relative aspect-4/3 w-full">
+        <div className="relative aspect-4/3 w-full overflow-hidden">
           <Image
             src={image}
             // Пустой alt: название категории уже стоит видимым текстом сразу
@@ -44,7 +44,7 @@ export function CategoryCard({
             fill
             unoptimized
             sizes={sizes}
-            className="object-contain"
+            className="card-hover-photo object-contain"
           />
         </div>
       </div>

@@ -4,6 +4,7 @@ import { MapPin, Package, Phone, ShieldCheck, SlidersHorizontal, Truck, type Luc
 import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { HOME_SEO_DESCRIPTION } from "@/lib/home-seo";
+import { CORPORATE_ADDRESS, CORPORATE_MAP_URL } from "@/lib/contact-info";
 
 interface ValueCard {
   icon: LucideIcon;
@@ -34,13 +35,16 @@ interface InfoRow {
   label: string;
   value: string;
   href?: string;
+  external?: boolean;
 }
 
 const infoRows: InfoRow[] = [
   {
     icon: MapPin,
     label: "Адрес",
-    value: "г. Бишкек, пр. Дэн Сяопина, 457/1",
+    value: CORPORATE_ADDRESS,
+    href: CORPORATE_MAP_URL,
+    external: true,
   },
   {
     icon: Truck,
@@ -138,7 +142,7 @@ export function AboutPreview() {
             </div>
 
             <div className="grid grid-cols-2 gap-x-3 gap-y-3">
-              {infoRows.map(({ icon: Icon, label, value, href }) => {
+              {infoRows.map(({ icon: Icon, label, value, href, external }) => {
                 const content = (
                   <>
                     <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
@@ -152,7 +156,7 @@ export function AboutPreview() {
                 );
 
                 return href ? (
-                  <a key={label} href={href} className="group flex items-start gap-2">
+                  <a key={label} href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined} className="group flex items-start gap-2">
                     {content}
                   </a>
                 ) : (
@@ -184,7 +188,7 @@ export function AboutPreview() {
           </div>
 
           <div className="mt-4 flex flex-col divide-y divide-border-accent">
-            {infoRows.map(({ icon: Icon, label, value, href }) => {
+            {infoRows.map(({ icon: Icon, label, value, href, external }) => {
               const content = (
                 <>
                   <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
@@ -198,7 +202,7 @@ export function AboutPreview() {
               );
 
               return href ? (
-                <a key={label} href={href} className="group flex items-start gap-3 py-4 first:pt-0 last:pb-0">
+                <a key={label} href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined} className="group flex items-start gap-3 py-4 first:pt-0 last:pb-0">
                   {content}
                 </a>
               ) : (
