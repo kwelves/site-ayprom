@@ -1,31 +1,22 @@
 "use client";
 
-import Image from "next/image";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { DURATION } from "@/lib/motion";
+import { SiteLoadingIndicator } from "@/components/site/SiteLoadingIndicator";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { cn } from "@/lib/utils";
 
-type HomeEntryPhase = "awaiting-video" | "header" | "content";
-type BootOverlayPhase = "visible" | "exiting" | "hidden";
+type HomeEntryPhase = "loading" | "ring-exit" | "video-entry" | "dimmed" | "clearing" | "video" | "content";
+type OverlayPhase = Exclude<HomeEntryPhase, "video" | "content">;
 
-/**
- * Настоящий предельный срок заставки, а не срок «одной из фаз».
- *
- * Отсчёт идёт от старта boot-последовательности (монтирование провайдера на
- * главной). По его истечении заставка снимается сразу, `inert`/`aria-hidden`
- * с содержимого снимаются сразу, и initial boot считается завершённым — после
- * дедлайна не добавляется ни одной внутренней фазы. Штатный успешный сценарий
- * (подтверждённое движение hero-видео) укладывается заметно раньше и идёт
- * прежним плавным путём: видео → шапка → содержимое.
- */
-const HOME_BOOT_DEADLINE_MS = 1_500;
+const RING_FILL_MS = 1_500;
+const INTRO_TRANSITION_MS = 300;
+const DIMMED_VIDEO_MS = 700;
+const VIDEO_ONLY_MS = 800;
 
 interface HomeEntrySequenceValue {
-  /** True only after the hero video has produced its first frame. */
-  revealVideo: () => void;
-  revealHeader: () => void;
+  reportVideoPlaying: () => void;
+  reportVideoError: () => void;
   /** Hydration-safe route state for server-rendered children of this provider. */
   isHomeRoute: boolean;
   headerVisible: boolean;
@@ -33,8 +24,8 @@ interface HomeEntrySequenceValue {
 }
 
 const HomeEntrySequenceContext = createContext<HomeEntrySequenceValue>({
-  revealVideo: () => undefined,
-  revealHeader: () => undefined,
+  reportVideoPlaying: () => undefined,
+  reportVideoError: () => undefined,
   isHomeRoute: false,
   headerVisible: true,
   contentVisible: true,
@@ -42,9 +33,8 @@ const HomeEntrySequenceContext = createContext<HomeEntrySequenceValue>({
 
 /**
  * Coordinates the home page's first-view hierarchy without changing the
- * positioning of its layers: video → header → content. Other routes remain
- * visible immediately. The video itself owns the signal so a decoded frame,
- * rather than an arbitrary timeout, starts the sequence.
+ * positioning of its layers. Other routes remain
+ * visible immediately. The video confirms playback before the blue screen exits.
  */
 export function HomeEntrySequence({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -55,18 +45,10 @@ export function HomeEntrySequence({ children }: { children: React.ReactNode }) {
   // Keep the provider's first client render on those same values, then arm
   // route-specific state before paint while the opaque boot overlay is up.
   const [sequenceArmed, setSequenceArmed] = useState(false);
-  const [phase, setPhase] = useState<HomeEntryPhase>(() => (isHome ? "awaiting-video" : "content"));
-  const [bootOverlayPhase, setBootOverlayPhase] = useState<BootOverlayPhase>(() => (isHome ? "visible" : "hidden"));
-  // This is deliberately a lifetime flag of the shared site layout. App
-  // Router layouts persist between route changes, so returning to `/` must
-  // never put an already usable site back behind the introductory loader.
-  const [initialBootComplete, setInitialBootComplete] = useState(() => !isHome);
-  const isInitialHomeBoot = isHome && !initialBootComplete;
-  // `usePathname()` is not guaranteed to expose the browser pathname while a
-  // route is being prerendered (notably behind Proxy/rewrites on Vercel). Keep
-  // every route-dependent DOM change behind the same post-mount gate as the
-  // context values so the server shell and first client render stay identical.
-  const bootContentLocked = sequenceArmed && isInitialHomeBoot && phase !== "content";
+  const [phase, setPhase] = useState<HomeEntryPhase>("loading");
+  const videoPlaying = useRef(false);
+  // The shared layout stays mounted between routes. Replay only on a fresh visit to home.
+  const bootContentLocked = sequenceArmed && isHome && phase !== "content";
 
   useLayoutEffect(() => {
     if (!bootContentLocked) return;
@@ -94,83 +76,57 @@ export function HomeEntrySequence({ children }: { children: React.ReactNode }) {
     // Mark the lifecycle guard before the next paint after leaving home. A
     // microtask keeps the update out of the effect's synchronous body while
     // still completing before a new user navigation can render `/` again.
-    if (isHome || initialBootComplete) return;
+    if (!pathname || isHome) return;
 
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) setInitialBootComplete(true);
+      if (!cancelled) setPhase("content");
     });
     return () => {
       cancelled = true;
     };
-  }, [initialBootComplete, isHome]);
+  }, [isHome, pathname]);
 
-  const revealVideo = useCallback(() => {
-    if (!isInitialHomeBoot) return;
-    setBootOverlayPhase((current) => {
-      if (current !== "visible") return current;
-      return prefersReducedMotion ? "hidden" : "exiting";
-    });
-  }, [isInitialHomeBoot, prefersReducedMotion]);
+  const reportVideoPlaying = useCallback(() => {
+    videoPlaying.current = true;
+  }, []);
 
-  const revealHeader = useCallback(() => {
-    if (!isInitialHomeBoot) return;
-    revealVideo();
-    setPhase((current) => (current === "awaiting-video" ? "header" : current));
-  }, [isInitialHomeBoot, revealVideo]);
+  const reportVideoError = useCallback(() => {
+    videoPlaying.current = false;
+    setPhase((current) => (current === "loading" || current === "ring-exit" ? current : "content"));
+  }, []);
 
-  useEffect(() => {
-    if (bootOverlayPhase !== "exiting") return;
-
-    const timer = window.setTimeout(() => setBootOverlayPhase("hidden"), DURATION.base * 1000 + 80);
-    return () => window.clearTimeout(timer);
-  }, [bootOverlayPhase]);
-
-  useEffect(() => {
-    // A non-animated preference should never be made to wait through an
-    // invented stage. The normal path still waits for confirmed playback.
-    if (!isInitialHomeBoot || phase !== "awaiting-video" || !prefersReducedMotion) return;
-
-    const timer = window.setTimeout(revealHeader, 0);
-    return () => window.clearTimeout(timer);
-  }, [isInitialHomeBoot, phase, prefersReducedMotion, revealHeader]);
-
-  // Дедлайн заставки. Зависимость ровно одна и меняется единожды за загрузку
-  // главной (true → false при завершении boot), поэтому таймер ставится один
-  // раз при монтировании и не перезапускается ни фазами, ни видео.
-  useEffect(() => {
-    if (!isInitialHomeBoot) return;
-
+  useLayoutEffect(() => {
+    if (!bootContentLocked) return;
+    if (prefersReducedMotion) {
+      const timer = window.setTimeout(() => setPhase("content"), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const stages = {
+      loading: [RING_FILL_MS, "ring-exit"],
+      "ring-exit": [INTRO_TRANSITION_MS, "video-entry"],
+      "video-entry": [INTRO_TRANSITION_MS, "dimmed"],
+      dimmed: [DIMMED_VIDEO_MS, "clearing"],
+      clearing: [INTRO_TRANSITION_MS, "video"],
+      video: [VIDEO_ONLY_MS, "content"],
+    } as const;
+    const [duration, nextPhase] = stages[phase];
     const timer = window.setTimeout(() => {
-      // Все три перехода в одном обновлении: overlay уходит, `bootContentLocked`
-      // становится false (снимая inert/aria-hidden), а `initialBootComplete`
-      // закрывает boot насовсем.
-      setBootOverlayPhase("hidden");
-      setPhase("content");
-      setInitialBootComplete(true);
-    }, HOME_BOOT_DEADLINE_MS);
+      // If playback is unavailable, open the page after the ring finishes.
+      setPhase(nextPhase === "video-entry" && !videoPlaying.current ? "content" : nextPhase);
+    }, duration);
     return () => window.clearTimeout(timer);
-  }, [isInitialHomeBoot]);
-
-  useEffect(() => {
-    if (!isInitialHomeBoot || phase !== "header") return;
-
-    const timer = window.setTimeout(() => {
-      setInitialBootComplete(true);
-      setPhase("content");
-    }, prefersReducedMotion ? 0 : DURATION.base * 1000);
-    return () => window.clearTimeout(timer);
-  }, [isInitialHomeBoot, phase, prefersReducedMotion]);
+  }, [bootContentLocked, phase, prefersReducedMotion]);
 
   const value = useMemo<HomeEntrySequenceValue>(
     () => ({
-      revealVideo,
-      revealHeader,
+      reportVideoPlaying,
+      reportVideoError,
       isHomeRoute: sequenceArmed && isHome,
-      headerVisible: !sequenceArmed || !isInitialHomeBoot || phase !== "awaiting-video",
-      contentVisible: !sequenceArmed || !isInitialHomeBoot || phase === "content",
+      headerVisible: !bootContentLocked,
+      contentVisible: !bootContentLocked,
     }),
-    [isHome, isInitialHomeBoot, phase, revealHeader, revealVideo, sequenceArmed],
+    [reportVideoPlaying, reportVideoError, sequenceArmed, isHome, bootContentLocked],
   );
 
   return (
@@ -191,48 +147,36 @@ export function HomeEntrySequence({ children }: { children: React.ReactNode }) {
       >
         {children}
       </div>
-      {sequenceArmed && isInitialHomeBoot && bootOverlayPhase !== "hidden" && (
-        <HomeBootOverlay exiting={bootOverlayPhase === "exiting"} />
-      )}
+      {bootContentLocked && phase !== "video" && <HomeBootOverlay phase={phase} />}
     </HomeEntrySequenceContext.Provider>
   );
 }
 
-/**
- * It is mounted inside the same SSR tree as the page rather than supplied by
- * a route-level replacement. Being fixed keeps it entirely out of document
- * flow: when it fades away, the already-laid-out hero does not move and CLS
- * stays at zero for this transition.
- */
-function HomeBootOverlay({ exiting }: { exiting: boolean }) {
+function HomeBootOverlay({ phase }: { phase: OverlayPhase }) {
+  const loading = phase === "loading";
+  const blueVisible = loading || phase === "ring-exit";
   return (
     <div
-      aria-hidden={exiting}
+      data-home-intro-phase={phase}
       className={cn(
-        "fixed inset-0 z-[100] flex min-h-dvh items-center justify-center bg-background px-6 transition-opacity duration-base ease-ui",
-        exiting && "pointer-events-none opacity-0",
+        "fixed inset-0 z-[100] flex items-center justify-center px-6 transition-opacity ease-ui",
+        phase === "clearing" && "opacity-0",
       )}
+      style={{ transitionDuration: `${INTRO_TRANSITION_MS}ms` }}
+      role={loading ? "status" : undefined}
+      aria-hidden={!loading || undefined}
     >
-      <div className="flex w-full max-w-48 flex-col items-center gap-7" role="status">
-        <Image
-          src="/brand/ayprom-logo.svg"
-          alt="AYPROM"
-          width={378}
-          height={90}
-          preload
-          unoptimized
-          className="w-48 animate-pop-in"
-        />
-        <div
-          className="h-1.5 w-full overflow-hidden rounded-full bg-surface-strong"
-          role="progressbar"
-          aria-label="Загрузка сайта"
-          aria-valuetext="Загрузка"
-        >
-          <div className="h-full w-2/5 rounded-full bg-primary animate-site-loading-progress" />
-        </div>
-      </div>
-      <span className="sr-only">Загрузка сайта</span>
+      <div className="absolute inset-0 bg-inverse/85" />
+      <div
+        className={cn("absolute inset-0 bg-brand transition-opacity ease-ui", !blueVisible && "opacity-0")}
+        style={{ transitionDuration: `${INTRO_TRANSITION_MS}ms` }}
+      />
+      <SiteLoadingIndicator
+        loading={loading}
+        enlarged={!blueVisible}
+        fillDurationMs={RING_FILL_MS}
+        transitionMs={INTRO_TRANSITION_MS}
+      />
     </div>
   );
 }
@@ -241,8 +185,7 @@ export function useHomeEntrySequence() {
   return useContext(HomeEntrySequenceContext);
 }
 
-/** Keeps below-the-fold home content mounted for SEO, layout, and its own
- * observers; only the visual entrance waits for the header's short reveal. */
+/** Keeps below-the-fold home content mounted while the intro runs. */
 export function HomeEntryContent({ children, className }: { children: React.ReactNode; className?: string }) {
   const { contentVisible } = useHomeEntrySequence();
 

@@ -66,7 +66,7 @@ export function Hero({ vehicleTypes }: { vehicleTypes: VehicleType[] }) {
   const [motionConfirmed, setMotionConfirmed] = useState(false);
   const [qualityVisible, setQualityVisible] = useState(false);
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { revealVideo, revealHeader, contentVisible } = useHomeEntrySequence();
+  const { reportVideoPlaying, reportVideoError, contentVisible } = useHomeEntrySequence();
 
   const advanceUpgrade = useCallback((event: HeroUpgradeEvent) => {
     const next = nextHeroUpgradeState(upgradeStateRef.current, event);
@@ -181,17 +181,17 @@ export function Hero({ vehicleTypes }: { vehicleTypes: VehicleType[] }) {
     // подтверждают.
     motionWatchRef.current = createHeroMotionWatch();
     videoFailedRef.current = true;
-    // A missing stream must never keep navigation or the page inaccessible.
+    // The intro can finish without a video while playback recovery runs.
     // There is intentionally no poster: the inverse base remains in place
     // while one bounded, low-pressure recovery attempt is made.
-    revealHeader();
+    reportVideoError();
 
     if (recoveryAttemptsRef.current >= MAX_VIDEO_RECOVERY_ATTEMPTS || recoveryTimerRef.current !== null) return;
     recoveryTimerRef.current = window.setTimeout(() => {
       recoveryTimerRef.current = null;
       recoverVideo();
     }, prefersReducedMotion ? 0 : VIDEO_RECOVERY_DELAY_MS);
-  }, [prefersReducedMotion, recoverVideo, revealHeader]);
+  }, [prefersReducedMotion, recoverVideo, reportVideoError]);
 
   // Clear only on unmount. Lifecycle listeners are stable, so an error-driven
   // retry remains scheduled until it runs or a recovered `loadeddata` cancels
@@ -208,32 +208,9 @@ export function Hero({ vehicleTypes }: { vehicleTypes: VehicleType[] }) {
   // hero с неподвижной картинкой: воспроизведение так и не начиналось, а
   // заставка уже ушла. Теперь нужны и событие `playing`, и два показанных
   // кадра с разным временем внутри ролика — см. `createHeroMotionWatch`.
-  // Дальше — прежний порядок: короткий проявочный переход видео заканчивается
-  // под непрозрачным слоем, затем гаснет слой, и только потом появляется
-  // шапка: видео → шапка → содержимое.
   useEffect(() => {
-    if (!motionConfirmed) return;
-    if (prefersReducedMotion) {
-      revealVideo();
-      revealHeader();
-      return;
-    }
-
-    let videoTimer: number | undefined;
-    let headerTimer: number | undefined;
-    const frame = window.requestAnimationFrame(() => {
-      videoTimer = window.setTimeout(() => {
-        revealVideo();
-        headerTimer = window.setTimeout(revealHeader, DURATION.base * 1000);
-      }, DURATION.fast * 1000);
-    });
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-      if (videoTimer !== undefined) window.clearTimeout(videoTimer);
-      if (headerTimer !== undefined) window.clearTimeout(headerTimer);
-    };
-  }, [motionConfirmed, prefersReducedMotion, revealHeader, revealVideo]);
+    if (motionConfirmed) reportVideoPlaying();
+  }, [motionConfirmed, reportVideoPlaying]);
 
   // Наблюдение за реально показанными кадрами стартовой ступени.
   //
@@ -722,32 +699,26 @@ export function Hero({ vehicleTypes }: { vehicleTypes: VehicleType[] }) {
             stays bright (sky, the truck itself), darkening only toward the
             bottom where the text sits — guarantees contrast there regardless
             of what's in that part of the frame, without dimming the whole shot. */}
-        <div className="absolute inset-0 bg-gradient-to-t from-inverse/90 via-inverse/35 to-transparent" />
+        <div className={`absolute inset-0 bg-gradient-to-t from-inverse/90 via-inverse/35 to-transparent transition-opacity duration-[400ms] ease-ui ${contentVisible ? "opacity-100" : "opacity-0"}`} />
         {/* This gradient fades to nothing right at the top, so the transparent
             Header's white logo/nav text — sitting directly on the video up
             there — has no guaranteed contrast of its own. A second, short
             top-anchored gradient covers just that strip without touching how
             bright the rest of the video reads. */}
-        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-inverse/55 to-transparent sm:h-28" />
+        <div className={`absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-inverse/55 to-transparent transition-opacity duration-[400ms] ease-ui sm:h-28 ${contentVisible ? "opacity-100" : "opacity-0"}`} />
       </div>
 
-      {/* Появление первого экрана — CSS-анимация, а не варианты framer-motion.
-          Заголовок здесь почти наверняка LCP-элемент, а у Framer он стартует
-          с opacity: 0 и становится виден только после гидратации: сначала
-          загрузка и исполнение JS, и лишь потом появление. Класс же работает
-          с первого отрисованного кадра. Задержки заменяют каскад вариантов,
-          `prefers-reduced-motion` глушится общим правилом в globals.css. */}
       <Container
         aria-hidden={!contentVisible}
-        className={`pb-24 transition-[opacity,translate] duration-reveal ease-ui sm:pb-28 lg:pb-32 ${contentVisible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}
+        className="pb-24 sm:pb-28 lg:pb-32"
       >
-        <div inert={!contentVisible} className="max-w-2xl">
-          <h1 className="animate-fade-up text-shadow-md text-balance text-3xl font-bold tracking-tight text-inverse-foreground sm:text-4xl lg:text-5xl">
+        <div inert={!contentVisible} data-hero-copy={contentVisible ? "visible" : "waiting"} className="max-w-2xl">
+          <h1 className="hero-entry-item [--hero-entry-delay:100ms] text-shadow-md text-balance text-3xl font-bold tracking-tight text-inverse-foreground sm:text-4xl lg:text-5xl">
             {HOME_HERO_TITLE}
           </h1>
           {vehicleTypes.length > 0 && (
             <div
-              className="mt-6 flex animate-fade-up flex-wrap items-center gap-2 text-shadow-sm text-xl font-medium text-inverse-foreground-muted [animation-delay:60ms]"
+              className="mt-6 flex hero-entry-item flex-wrap items-center gap-2 text-shadow-sm text-xl font-medium text-inverse-foreground-muted [--hero-entry-delay:180ms]"
             >
               {vehicleTypes.map((vehicleType, i) => (
                 <span key={vehicleType.slug} className="flex items-center gap-2">
@@ -766,7 +737,7 @@ export function Hero({ vehicleTypes }: { vehicleTypes: VehicleType[] }) {
           <form
             action="/catalog"
             method="GET"
-            className="mt-12 flex w-full max-w-lg animate-fade-up items-center gap-2 rounded-lg border border-input bg-card p-1.5 shadow-sm [animation-delay:120ms] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring"
+            className="mt-12 flex w-full max-w-lg hero-entry-item items-center gap-2 rounded-lg border border-input bg-card p-1.5 shadow-sm [--hero-entry-delay:260ms] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring"
           >
             <Search aria-hidden="true" className="ml-2 h-5 w-5 shrink-0 text-faint-foreground" />
             <input
@@ -785,7 +756,7 @@ export function Hero({ vehicleTypes }: { vehicleTypes: VehicleType[] }) {
           {/* flex-nowrap + shrinking padding/text (not flex-wrap) — on narrow
               phones these two buttons should stay side by side and shrink
               together rather than the second one dropping to its own line. */}
-          <div className="mt-6 flex animate-fade-up flex-nowrap gap-2 [animation-delay:180ms] sm:gap-3">
+          <div className="mt-6 flex hero-entry-item flex-nowrap gap-2 [--hero-entry-delay:340ms] sm:gap-3">
             <Button
               href="/#categories"
               size="lg"
@@ -815,7 +786,7 @@ export function Hero({ vehicleTypes }: { vehicleTypes: VehicleType[] }) {
       <div
         aria-hidden={!contentVisible}
         inert={!contentVisible}
-        className={`absolute bottom-4 left-1/2 -translate-x-1/2 transition-[opacity,translate] duration-reveal ease-ui ${contentVisible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}
+        className={`absolute bottom-4 left-1/2 -translate-x-1/2 transition-opacity duration-[400ms] motion-safe:delay-[380ms] ease-ui ${contentVisible ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
         <button
           type="button"

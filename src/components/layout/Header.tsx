@@ -96,7 +96,8 @@ export function Header({ categories, brands }: { categories: Category[]; brands:
         toggleButtonRef.current?.focus();
       }}
       className={cn(
-        "sticky top-0 z-50 w-full border-b border-transparent transition-[opacity,translate,background-color,backdrop-filter,border-color] duration-base ease-ui",
+        "sticky top-0 z-50 w-full border-b border-transparent transition-[opacity,translate,background-color,backdrop-filter,border-color] ease-ui",
+        isHomeRoute ? "duration-[400ms]" : "duration-base",
         headerVisible ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0",
         overPhoto ? "bg-transparent" : isHomeRoute ? undefined : "bg-muted",
         scrolled && "border-border bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60",
