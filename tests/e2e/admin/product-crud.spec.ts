@@ -39,7 +39,7 @@ test("@smoke создаёт, редактирует и удаляет тольк
     await page.getByLabel("Адрес (slug)").fill(updatedSlug);
     browserObserver.allow(allowExpectedNextActionPostAbort(`/admin/products/${slug}/edit`));
     browserObserver.allow(allowExpectedNextRscNavigationAbort("/admin/products"));
-    await page.getByRole("button", { name: "Сохранить" }).click();
+    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/products(?:\?.*)?$/);
 
     await page.goto(`/admin/products/${updatedSlug}/edit`);

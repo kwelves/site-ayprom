@@ -20,6 +20,8 @@ insert into public.products(id,slug,name,category_slug,subcategory_id,short_desc
  '20000000-0000-4000-8000-000000000010','Short','Full description','P-123','SEO title','SEO desc',6,true,'2026-10-01T00:00:00Z'),
  ('20000000-0000-4000-8000-000000000021','capture-empty','Empty','capture-category',null,'Empty',null,null,null,null,7,true,'2026-10-01T00:00:00Z'),
  ('20000000-0000-4000-8000-000000000022','capture-draft','Secret draft','capture-category',null,'Private',null,null,null,null,8,false,'2026-10-01T00:00:00Z');
+insert into public.product_detail_visibility(product_id,show_availability,show_article,show_brands)
+ values ('20000000-0000-4000-8000-000000000020',true,false,false);
 insert into public.product_images(product_id,url,thumbnail_url,gallery_url,scale,"order")
  values ('20000000-0000-4000-8000-000000000020','/master.png','/thumb.webp','/gallery.webp',1.2,2),
  ('20000000-0000-4000-8000-000000000020','/other.png',null,null,null,3);
@@ -48,6 +50,7 @@ create temp table captured as select kind,key,payload from catalog_private.catal
 select is((select payload from captured where kind='product' and key='capture-product'),
  jsonb_build_object('slug','capture-product','name','Product','category_slug','capture-category',
  'short_description','Short','description','Full description','article','P-123','meta_title','SEO title','meta_description','SEO desc',
+ 'availability','in_stock','product_detail_visibility',jsonb_build_object('show_availability',true,'show_article',false,'show_brands',false),
  'order',6,'updated_at','2026-10-01T00:00:00+00:00','subcategories',jsonb_build_object('slug','child'),
  'product_images',jsonb_build_array(jsonb_build_object('url','/master.png','thumbnail_url','/thumb.webp','gallery_url','/gallery.webp','scale',1.2,'order',2),
  jsonb_build_object('url','/other.png','thumbnail_url',null,'gallery_url',null,'scale',null,'order',3)),
@@ -58,6 +61,8 @@ select is((select payload from captured where kind='product' and key='capture-pr
 select is((select payload->'product_images' from captured where kind='product' and key='capture-empty'),'[]'::jsonb,'no images stays empty');
 select is((select payload->'product_characteristics' from captured where kind='product' and key='capture-empty'),'[]'::jsonb,'no characteristics stays empty');
 select is((select payload->'subcategories' from captured where kind='product' and key='capture-empty'),'null'::jsonb,'no subcategory stays null');
+select is((select payload->'product_detail_visibility' from captured where kind='product' and key='capture-empty'),
+ 'null'::jsonb,'a product with no saved flags uses the public defaults');
 select is((select count(*) from captured where kind='product' and key='capture-draft'),0::bigint,'unpublished product excluded');
 select ok((select payload @> '{"intro":"Intro","order":8,"type":"subcategory","description":"Description","icon":"pump","image":"/category.svg"}' from captured where kind='category' and key='capture-category'),'category content and ordering retained');
 select ok((select payload @> '{"category_slug":"capture-category","intro":"Child intro","order":9}' from captured where kind='subcategory' and key='["capture-category", "child"]'),'subcategory parent and intro retained with collision-free key');

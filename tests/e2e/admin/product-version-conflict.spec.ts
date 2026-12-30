@@ -37,7 +37,7 @@ test("[QA-002] устаревшая правка отклоняется и не 
 
     await page.getByLabel("Название").fill(`${originalName} перезапись`);
     browserObserver.allow(allowExpectedNextActionPostAbort(`/admin/products/${slug}/edit`));
-    await page.getByRole("button", { name: "Сохранить" }).click();
+    await page.getByRole("button", { name: "Сохранить", exact: true }).click();
 
     // Отказ обязан быть видимым и называть причину, а не быть безликим:
     // именно на этом шаге ошибка теряла текст до исправления в фазе 2.

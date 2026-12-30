@@ -77,13 +77,15 @@ export interface ProductListItem {
    * every context where `url` may be a generated variant. Card contexts use
    * thumbnail_url and gallery/zoom use gallery_url, while the durable master
    * is retained as fallbackUrl in both cases. */
-  images: { url: string; fallbackUrl?: string; scale?: number }[];
+  images: { url: string; fallbackUrl?: string; thumbnailUrl?: string; scale?: number }[];
   /** Required so the product card never renders without any text. */
   shortDescription: string;
   article?: string;
 }
 
 export interface Product extends ProductListItem {
+  availability?: import("@/lib/admin/product-availability").ProductAvailability;
+  detailVisibility?: import("@/lib/product-detail-visibility").ProductDetailVisibility;
   /** Vehicle type slugs this product fits (dump truck, tractor unit,
    * crane-manipulator...). Same "can be empty" convention as compatibleBrands. */
   vehicleTypes: string[];

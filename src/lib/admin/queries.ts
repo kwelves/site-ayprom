@@ -11,6 +11,7 @@ import { ADMIN_PAGE_SIZE } from "@/lib/admin/pagination";
 import { resolveCardImageUrl, resolveImageFallbackUrl } from "@/lib/product-image-variants";
 import type { CategoryIcon } from "@/types/catalog";
 import type { ProductAvailability } from "@/lib/admin/product-availability";
+import type { ProductDetailVisibility } from "@/lib/product-detail-visibility";
 import type { AdminProductListSort } from "@/lib/admin/product-list-config";
 import {
   findAdminProductTargetPageByRanges,
@@ -321,6 +322,7 @@ export interface AdminProduct {
   availability: ProductAvailability;
   metaTitle?: string;
   metaDescription?: string;
+  detailVisibility?: ProductDetailVisibility;
   /** Версия строки для оптимистической блокировки при сохранении.
    *
    * Хранится и передаётся строго как строка из базы. Разбор в `Date` обрежет
@@ -349,6 +351,7 @@ export interface AdminProduct {
 const ADMIN_PRODUCT_SELECT = `
   id, slug, name, category_slug, short_description, description, article, published,
   availability, meta_title, meta_description, updated_at,
+  product_detail_visibility(show_availability, show_article, show_brands),
   subcategories(slug),
   product_images(id, url, "order", scale, thumbnail_url, gallery_url),
   product_characteristics(id, attribute, value, "order"),
@@ -367,6 +370,7 @@ interface AdminProductRow {
   article: string | null;
   published: boolean;
   availability: ProductAvailability;
+  product_detail_visibility: ProductDetailVisibility | null;
   meta_title: string | null;
   meta_description: string | null;
   updated_at: string;
@@ -412,6 +416,7 @@ export async function getAdminProduct(slug: string): Promise<AdminProduct | null
     article: row.article ?? undefined,
     published: row.published,
     availability: row.availability,
+    detailVisibility: row.product_detail_visibility ?? undefined,
     metaTitle: row.meta_title ?? undefined,
     metaDescription: row.meta_description ?? undefined,
     updatedAt: row.updated_at,

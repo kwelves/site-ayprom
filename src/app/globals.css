@@ -147,6 +147,7 @@
   --animate-attention-pulse: attention-pulse 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   /* Indeterminate bar for the initial public-route loading screen. */
   --animate-site-loading-progress: site-loading-progress 1.1s linear infinite;
+  --animate-site-loading-fill: site-loading-fill 1.5s linear both;
 
   /*
    * WhatsApp — фирменный зелёный самого мессенджера, вне синей палитры сайта.
@@ -157,7 +158,24 @@
 }
 
 @theme inline {
+  /* Scoped product page palette; other public pages retain their current theme. */
+  --color-product-canvas: #f5f5f7;
+  --color-product-surface: #ffffff;
+  --color-product-surface-2: #fbfbfd;
+  --color-product-row: #ededf0;
+  --color-product-ink: #1d1d1f;
+  --color-product-secondary: #515154;
+  --color-product-accent: #1e56a0;
+  --color-product-separator: rgba(60, 60, 67, 0.12);
+  --shadow-product-card: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.03);
+  --font-product: "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
   --font-sans: var(--font-geist-sans);
+}
+
+@utility text-product-body {
+  font-size: 1.0625rem;
+  line-height: 1.375rem;
+  letter-spacing: -0.005em;
 }
 
 @theme {
@@ -570,6 +588,18 @@ a {
   }
 }
 
+[data-hero-copy="waiting"] > .hero-entry-item {
+  opacity: 0;
+  translate: -24px 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-hero-copy="visible"] > .hero-entry-item {
+    transition: opacity 400ms var(--ease-ui), translate 400ms var(--ease-ui);
+    transition-delay: var(--hero-entry-delay, 0ms);
+  }
+}
+
 /*
  * Кадры для токенов --animate-* выше. Анимируются только `opacity` и
  * `translate`/`scale` — композитные свойства, они не трогают раскладку.
@@ -681,6 +711,15 @@ a {
   }
 }
 
+@keyframes site-loading-fill {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 @keyframes nudge-down {
   0%,
   100% {
@@ -721,6 +760,133 @@ a {
   100% {
     opacity: 0;
     scale: 1.7;
+  }
+}
+
+.vehicle-showcase-surface {
+  background-color: #060b16;
+  background-image:
+    radial-gradient(ellipse at top, rgba(20, 116, 255, 0.16), transparent 60%),
+    linear-gradient(rgba(94, 152, 255, 0.042) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(94, 152, 255, 0.042) 1px, transparent 1px);
+  background-size: auto, 40px 40px, 40px 40px;
+}
+
+.product-full-width {
+  width: 100cqw;
+  margin-inline: calc((100% - 100cqw) / 2);
+}
+
+.product-brand-strip {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.product-brand-strip-copy {
+  display: none;
+}
+
+@keyframes product-brand-scroll {
+  to {
+    translate: var(--brand-strip-distance) 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-brand-strip[data-animated="true"]:not(:has(:focus-visible)) {
+    overflow: clip;
+  }
+
+  .product-brand-strip[data-animated="true"]:not(:has(:focus-visible)) .product-brand-strip-track {
+    animation-name: product-brand-scroll;
+    animation-duration: var(--brand-strip-duration);
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .product-brand-strip[data-animated="true"]:not(:has(:focus-visible)) .product-brand-strip-copy {
+    display: flex;
+  }
+}
+
+@media (hover: hover) {
+  .product-brand-strip:has(.product-brand-chip:hover) .product-brand-strip-track {
+    animation-play-state: paused;
+  }
+
+  .product-brand-chip:hover {
+    background-color: var(--color-product-surface);
+  }
+}
+
+.product-brand-strip[data-interacting="true"] .product-brand-strip-track,
+.product-brand-strip:has(.product-brand-chip:active) .product-brand-strip-track {
+  animation-play-state: paused;
+}
+
+.product-brand-chip:focus-visible {
+  background-color: var(--color-product-surface);
+}
+
+.product-brand-chip:active {
+  background-color: var(--color-product-row);
+  box-shadow: inset 0 0 0 1px var(--color-product-separator);
+}
+
+@keyframes product-brand-flash {
+  0% {
+    background-color: var(--color-product-row);
+  }
+  24% {
+    background-color: var(--color-product-surface);
+    box-shadow: 0 0 0 2px var(--color-product-surface), 0 0 8px var(--color-product-surface);
+  }
+  100% {
+    background-color: var(--color-product-surface);
+    box-shadow: 0 0 0 1px var(--color-product-separator);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-brand-chip {
+    transition: translate var(--transition-duration-base) var(--ease-ui),
+                scale var(--transition-duration-base) var(--ease-ui),
+                box-shadow var(--transition-duration-base) var(--ease-ui);
+  }
+
+  .product-brand-chip-logo {
+    transition: scale var(--transition-duration-base) var(--ease-ui);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .product-brand-chip:hover:not(:active) {
+      animation: product-brand-flash 180ms var(--ease-ui);
+      translate: 0 -2px;
+      scale: 1.035;
+      box-shadow: var(--shadow-product-card);
+      transition-delay: 180ms;
+    }
+
+    .product-brand-chip:hover:not(:active) .product-brand-chip-logo {
+      scale: 1.08;
+      transition-delay: 180ms;
+    }
+  }
+
+  .product-brand-chip:active {
+    translate: 0 1px;
+    scale: 0.975;
+    transition-duration: var(--transition-duration-press);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .card-hover-photo {
+    transition: scale var(--transition-duration-base) var(--ease-ui);
+  }
+
+  [data-hover-border-item]:hover .card-hover-photo {
+    scale: 1.045;
   }
 }
 
