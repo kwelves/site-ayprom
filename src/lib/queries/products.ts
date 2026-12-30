@@ -19,13 +19,16 @@ import {
   type ProductPage,
 } from "@/lib/catalog-search-contract";
 import type { Product, ProductListItem } from "@/types/catalog";
+import type { ProductAvailability } from "@/lib/admin/product-availability";
+import type { ProductDetailVisibility } from "@/lib/product-detail-visibility";
 
 export { CATALOG_PAGE_SIZE } from "@/lib/catalog-search-contract";
 export type { ProductFilters, ProductPage } from "@/lib/catalog-search-contract";
 
 const PRODUCT_SELECT = `
-  slug, name, category_slug, short_description, description, article,
+  slug, name, category_slug, short_description, description, article, availability,
   meta_title, meta_description,
+  product_detail_visibility(show_availability, show_article, show_brands),
   subcategories(slug),
   product_images(url, "order", scale, thumbnail_url, gallery_url),
   product_characteristics(attribute, value, "order"),
@@ -40,6 +43,8 @@ interface ProductRow {
   short_description: string;
   description: string | null;
   article: string | null;
+  availability: ProductAvailability;
+  product_detail_visibility: ProductDetailVisibility | null;
   meta_title: string | null;
   meta_description: string | null;
   subcategories: { slug: string } | null;
@@ -59,6 +64,8 @@ function mapProduct(row: ProductRow): Product {
   return {
     slug: row.slug,
     name: row.name,
+    availability: row.availability,
+    detailVisibility: row.product_detail_visibility ?? undefined,
     category: row.category_slug,
     subcategory: row.subcategories?.slug,
     compatibleBrands: row.product_brands.map((pb) => pb.brands.slug),
@@ -72,6 +79,7 @@ function mapProduct(row: ProductRow): Product {
         const resolved = resolveGalleryImageUrl(img);
         return {
           url: resolved,
+          thumbnailUrl: img.thumbnail_url ?? undefined,
           fallbackUrl: resolveImageFallbackUrl(img, resolved),
           scale: img.scale ?? undefined,
         };

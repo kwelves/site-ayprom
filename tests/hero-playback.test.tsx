@@ -9,14 +9,14 @@ vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
 const entrySequence = vi.hoisted(() => ({
-  revealVideo: vi.fn(),
-  revealHeader: vi.fn(),
+  reportVideoPlaying: vi.fn(),
+  reportVideoError: vi.fn(),
 }));
 
 vi.mock("@/components/home/HomeEntrySequence", () => ({
   useHomeEntrySequence: () => ({
-    revealVideo: entrySequence.revealVideo,
-    revealHeader: entrySequence.revealHeader,
+    reportVideoPlaying: entrySequence.reportVideoPlaying,
+    reportVideoError: entrySequence.reportVideoError,
     contentVisible: true,
   }),
 }));
@@ -103,8 +103,8 @@ beforeEach(() => {
   play.mockReset().mockResolvedValue(undefined);
   pause.mockReset();
   load.mockReset();
-  entrySequence.revealVideo.mockReset();
-  entrySequence.revealHeader.mockReset();
+  entrySequence.reportVideoPlaying.mockReset();
+  entrySequence.reportVideoError.mockReset();
   setVisibility("visible");
   // Рамка качественной ступени выбирается тем же медиавыражением, что и
   // стартовая; в jsdom `matchMedia` нет вовсе.
@@ -252,7 +252,7 @@ describe("Hero two-tier video", () => {
     // Это и был прежний дефект: декодированный кадр принимался за готовность,
     // и на медленной сети заставка уходила, открывая неподвижную картинку.
     expect(startup.className).toContain("opacity-0");
-    expect(entrySequence.revealVideo).not.toHaveBeenCalled();
+    expect(entrySequence.reportVideoPlaying).not.toHaveBeenCalled();
   });
 
   it("не считает движением playing без смены кадра", () => {

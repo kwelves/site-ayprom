@@ -3,7 +3,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeEntrySequence, useHomeEntrySequence } from "@/components/home/HomeEntrySequence";
-import { DURATION } from "@/lib/motion";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -13,16 +12,13 @@ vi.mock("next/image", () => ({
   default: ({ alt, src }: { alt: string; src: string }) => <span role="img" aria-label={alt} data-src={src} />,
 }));
 
-/** Обещанный пользователю предел показа заставки. */
-const BOOT_DEADLINE_MS = 1_500;
-
 /** Стенд-заменитель Hero: кнопка играет роль подтверждённого движения видео. */
 function Probe() {
   const sequence = useHomeEntrySequence();
   return (
     <>
       <output data-testid="probe" data-content-visible={String(sequence.contentVisible)} />
-      <button type="button" data-testid="reveal-header" onClick={sequence.revealHeader}>
+      <button type="button" data-testid="reveal-video" onClick={sequence.reportVideoPlaying}>
         hero
       </button>
     </>
@@ -48,6 +44,14 @@ function bootLocked(container: HTMLElement) {
   };
 }
 
+function advance(ms: number) {
+  act(() => vi.advanceTimersByTime(ms));
+}
+
+function overlayPhase(container: HTMLElement) {
+  return container.querySelector("[data-home-intro-phase]")?.getAttribute("data-home-intro-phase");
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   document.documentElement.style.removeProperty("overflow");
@@ -59,7 +63,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("предел показа заставки главной", () => {
+describe("заставка главной", () => {
   it("блокирует прокрутку страницы под заставкой и восстанавливает прежнее значение", async () => {
     document.documentElement.style.overflow = "clip";
     const view = renderSequence();
@@ -71,9 +75,8 @@ describe("предел показа заставки главной", () => {
     expect(document.documentElement.style.overflow).toBe("clip");
   });
 
-  it("снимает заставку и inert не позже 1500 мс, даже если видео так и не пошло", async () => {
+  it("открывает страницу после заполнения и затухания круга, даже если видео не пошло", async () => {
     const view = renderSequence();
-    // `sequenceArmed` выставляется микрозадачей после монтирования.
     await act(async () => {});
 
     expect(bootLocked(view.container)).toEqual({
@@ -83,18 +86,15 @@ describe("предел показа заставки главной", () => {
       contentVisible: false,
     });
 
-    // Ни одного сигнала от видео за всё это время — сценарий «зависший поток».
-    act(() => {
-      vi.advanceTimersByTime(BOOT_DEADLINE_MS - 1);
-    });
-    expect(bootLocked(view.container).overlay).toBe(true);
+    advance(1_500);
+    expect(overlayPhase(view.container)).toBe("ring-exit");
+    expect(bootLocked(view.container).inert).toBe(true);
 
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
+    advance(299);
+    expect(overlayPhase(view.container)).toBe("ring-exit");
+    advance(1);
 
-    // Ровно по дедлайну и одним шагом: overlay убран, inert/aria-hidden сняты,
-    // boot завершён. Дополнительных внутренних фаз после дедлайна нет.
+    expect(overlayPhase(view.container)).toBeUndefined();
     expect(bootLocked(view.container)).toEqual({
       overlay: false,
       inert: false,
@@ -103,16 +103,13 @@ describe("предел показа заставки главной", () => {
     });
   });
 
-  it("после дедлайна ничего не возвращает страницу за заставку", async () => {
+  it("запоздалый старт видео не возвращает заставку", async () => {
     const view = renderSequence();
     await act(async () => {});
-    act(() => {
-      vi.advanceTimersByTime(BOOT_DEADLINE_MS);
-    });
-
-    act(() => {
-      vi.advanceTimersByTime(2_000);
-    });
+    advance(1_500);
+    advance(300);
+    act(() => screen.getByTestId("reveal-video").click());
+    advance(2_000);
 
     expect(bootLocked(view.container)).toEqual({
       overlay: false,
@@ -122,28 +119,34 @@ describe("предел показа заставки главной", () => {
     });
   });
 
-  it("успешный сценарий заканчивается заметно раньше дедлайна", async () => {
+  it("сохраняет полный показ круга и выпускает элементы после всех фаз видео", async () => {
     const view = renderSequence();
     await act(async () => {});
+    act(() => screen.getByTestId("reveal-video").click());
 
-    // Hero подтвердил движение и открыл шапку — обычный путь, без ожидания
-    // предельного срока.
-    act(() => {
-      screen.getByTestId("reveal-header").click();
-    });
+    advance(1_499);
+    expect(overlayPhase(view.container)).toBe("loading");
+    advance(1);
+    expect(overlayPhase(view.container)).toBe("ring-exit");
+    advance(300);
+    expect(overlayPhase(view.container)).toBe("video-entry");
+    advance(300);
+    expect(overlayPhase(view.container)).toBe("dimmed");
+    advance(699);
+    expect(overlayPhase(view.container)).toBe("dimmed");
+    advance(1);
+    expect(overlayPhase(view.container)).toBe("clearing");
+    advance(300);
+    expect(overlayPhase(view.container)).toBeUndefined();
 
-    // Заставка гаснет своим переходом, содержимое открывается следом.
-    act(() => {
-      vi.advanceTimersByTime(DURATION.base * 1000 + 80);
-    });
-
-    const state = bootLocked(view.container);
-    expect(state).toEqual({
+    advance(799);
+    expect(bootLocked(view.container)).toMatchObject({ inert: true, contentVisible: false });
+    advance(1);
+    expect(bootLocked(view.container)).toEqual({
       overlay: false,
       inert: false,
       ariaHidden: false,
       contentVisible: true,
     });
-    expect(DURATION.base * 1000 + 80).toBeLessThan(BOOT_DEADLINE_MS);
   });
 });

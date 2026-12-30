@@ -16,6 +16,13 @@ import {
   expect,
   test,
 } from "../support/browser-observer";
+import { waitForReactChangeHandler } from "../support/react-ready";
+
+// These tests failed now and then with "Expected 1, Received 0" and "Фото пока нет" in the snapshot: the file was
+// chosen before React had wired the input's onChange, so the upload never started. Each test now waits for the
+// handler first (waitForReactChangeHandler). They also wait for real image processing several times in a row, so the
+// file keeps a larger time budget than the project-wide 45 s. The checks themselves are unchanged.
+test.describe.configure({ timeout: 135_000 });
 
 // QA-004: раньше все фотографии ехали внутри одного запроса сохранения товара.
 // Теперь браузер грузит каждый файл заранее и напрямую в приватное
@@ -97,7 +104,9 @@ test("[QA-004] фотография грузится отдельно и при�
     browserObserver.allow(allowExpectedNextActionPostAbort("/admin/products/new"));
 
     // Файл выбирается — и загрузка начинается сразу, до сохранения товара.
-    await page.locator('input[type="file"]').first().setInputFiles({
+    const fileInput = page.locator('input[type="file"]').first();
+    await waitForReactChangeHandler(fileInput);
+    await fileInput.setInputFiles({
       name: "qa-staged.png",
       mimeType: "image/png",
       buffer: await buildTestPhoto(),
@@ -117,7 +126,7 @@ test("[QA-004] фотография грузится отдельно и при�
     const [image] = await readOwnedProductImages(slug);
     expect(image.url).toContain(`/${slug}/`);
     expect(image.thumbnail_url).toMatch(/\/variants\/v2\/thumbnail-[0-9a-f]{16}\.webp$/);
-    expect(image.gallery_url).toMatch(/\/variants\/v1\/gallery-[0-9a-f]{16}\.webp$/);
+    expect(image.gallery_url).toMatch(/\/variants\/v2\/gallery-[0-9a-f]{16}\.webp$/);
 
     const sharp = (await import("sharp")).default;
     const thumbnail = await downloadOwnedProductImageObject(slug, image.thumbnail_url!);
@@ -144,12 +153,12 @@ test("генерирует варианты при загрузке реалис
 
   try {
     await page.goto(`/admin/products/${slug}/edit`);
-    await page.getByRole("button", { name: "Фотографии" }).click();
     // После получения return value клиенту Next может оборвать оставшийся
     // RSC-хвост Server Action; данные и UI ниже подтверждают завершение самой
     // операции, поэтому разрешаем только этот точный POST текущего маршрута.
     browserObserver.allow(allowExpectedNextActionPostAbort(`/admin/products/${slug}/edit`));
     const upload = page.locator("label", { hasText: "Загрузить фото" }).locator('input[type="file"]');
+    await waitForReactChangeHandler(upload);
     await upload.setInputFiles(PRODUCT_PHOTO_FIXTURE_PATH);
 
     await expect.poll(async () => (await readOwnedProductImages(slug)).length, { timeout: 30_000 }).toBe(1);
@@ -158,7 +167,7 @@ test("генерирует варианты при загрузке реалис
     await expect(page.getByText(image.url, { exact: true })).toBeVisible();
     expect(image.url).toMatch(/\/master\.jpe?g$/);
     expect(image.thumbnail_url).toMatch(/\/variants\/v2\/thumbnail-[0-9a-f]{16}\.webp$/);
-    expect(image.gallery_url).toMatch(/\/variants\/v1\/gallery-[0-9a-f]{16}\.webp$/);
+    expect(image.gallery_url).toMatch(/\/variants\/v2\/gallery-[0-9a-f]{16}\.webp$/);
 
     const [master, thumbnail, gallery] = await Promise.all([
       downloadOwnedProductImageObject(slug, image.url),
@@ -217,10 +226,10 @@ test("адаптивно загружает детализированный PNG
     expect(source.byteLength).toBeGreaterThan(MAX_SERVER_ACTION_FILE_BYTES);
 
     await page.goto(`/admin/products/${slug}/edit`);
-    await page.getByRole("button", { name: "Фотографии" }).click();
     browserObserver.allow(allowExpectedNextActionPostAbort(`/admin/products/${slug}/edit`));
 
     const upload = page.locator("label", { hasText: "Загрузить фото" }).locator('input[type="file"]');
+    await waitForReactChangeHandler(upload);
     await upload.setInputFiles({
       name: "detailed-alpha.png",
       mimeType: "image/png",
@@ -229,12 +238,12 @@ test("адаптивно загружает детализированный PNG
 
     // Сборка E2E использует bodySizeLimit=4mb. Успешный Server Action здесь
     // одновременно доказывает, что весь multipart body уложился в этот предел.
-    await expect.poll(async () => (await readOwnedProductImages(slug)).length, { timeout: 45_000 }).toBe(1);
+    await expect.poll(async () => (await readOwnedProductImages(slug)).length, { timeout: 90_000 }).toBe(1);
 
     const [image] = await readOwnedProductImages(slug);
     expect(image.url).toMatch(/\/master\.webp$/);
     expect(image.thumbnail_url).toMatch(/\/variants\/v2\/thumbnail-[0-9a-f]{16}\.webp$/);
-    expect(image.gallery_url).toMatch(/\/variants\/v1\/gallery-[0-9a-f]{16}\.webp$/);
+    expect(image.gallery_url).toMatch(/\/variants\/v2\/gallery-[0-9a-f]{16}\.webp$/);
 
     const [master, thumbnail, gallery] = await Promise.all([
       downloadOwnedProductImageObject(slug, image.url),

@@ -53,6 +53,7 @@ export default async function BrandProductPage({ params }: ProductPageProps) {
   const canonicalPath = `/catalog/category/${slug}/brand/${brandSlug}/${productSlug}`;
   return (
     <CatalogPageShell
+      appearance="product"
       canonicalPath={canonicalPath}
       items={[
         { label: category.name, href: `/catalog/category/${slug}` },
@@ -60,7 +61,7 @@ export default async function BrandProductPage({ params }: ProductPageProps) {
         { label: product.name },
       ]}
     >
-      <ProductDetail product={product} />
+      <ProductDetail product={product} canonicalPath={canonicalPath} />
     </CatalogPageShell>
   );
 }

@@ -96,7 +96,8 @@ export function Header({ categories, brands }: { categories: Category[]; brands:
         toggleButtonRef.current?.focus();
       }}
       className={cn(
-        "sticky top-0 z-50 w-full border-b border-transparent transition-[opacity,translate,background-color,backdrop-filter,border-color] duration-base ease-ui",
+        "sticky top-0 z-50 w-full border-b border-transparent transition-[opacity,translate,background-color,backdrop-filter,border-color] ease-ui",
+        isHomeRoute ? "duration-[400ms]" : "duration-base",
         headerVisible ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0",
         overPhoto ? "bg-transparent" : isHomeRoute ? undefined : "bg-muted",
         scrolled && "border-border bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60",
@@ -369,8 +370,10 @@ function MobileNavItem({
                 >
                   {sub.logo ? (
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-card">
+                      {/* lazy: the mobile menu is in the HTML of every page while closed; an eager <img> here made
+                          React preload all brand logos ahead of the page's own photos. */}
                       {/* eslint-disable-next-line @next/next/no-img-element -- local brand SVGs; next/image blocks them without dangerouslyAllowSVG */}
-                      <img src={sub.logo} alt="" className="h-full w-full object-contain p-1" />
+                      <img src={sub.logo} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain p-1" />
                     </span>
                   ) : null}
                   <span className="flex flex-col">

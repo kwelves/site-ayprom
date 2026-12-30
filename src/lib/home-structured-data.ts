@@ -1,6 +1,6 @@
 import { getSiteUrl } from "@/lib/site-url";
 import { HOME_SEO_DESCRIPTION } from "@/lib/home-seo";
-import { CORPORATE_EMAIL } from "@/lib/contact-info";
+import { CORPORATE_CITY, CORPORATE_EMAIL, CORPORATE_MAP_URL, CORPORATE_STREET_ADDRESS } from "@/lib/contact-info";
 
 const SAME_AS = [
   "https://instagram.com/ayprom.kg",
@@ -69,12 +69,12 @@ export function buildHomeStructuredData(): Record<string, unknown> {
         address: {
           "@type": "PostalAddress",
           addressCountry: "KG",
-          addressLocality: "Бишкек",
-          streetAddress: "пр. Дэн Сяопина, 457/1",
+          addressLocality: CORPORATE_CITY,
+          streetAddress: CORPORATE_STREET_ADDRESS,
         },
         areaServed: ["Кыргызстан", "Страны СНГ"],
         openingHoursSpecification: OPENING_HOURS,
-        hasMap: "https://go.2gis.com/NEFoK",
+        hasMap: CORPORATE_MAP_URL,
         sameAs: SAME_AS,
       },
     ],

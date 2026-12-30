@@ -51,7 +51,7 @@ describe("home structured data", () => {
       address: {
         addressCountry: "KG",
         addressLocality: "Бишкек",
-        streetAddress: "пр. Дэн Сяопина, 457/1",
+        streetAddress: "пр. Чуй 979",
       },
       logo: {
         url: "https://www.ayprom-gidravlika.kg/brand/ayprom-icon-square.png",

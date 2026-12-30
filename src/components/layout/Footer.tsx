@@ -6,7 +6,7 @@ import { AtSign, Mail, MapPin, Phone } from "lucide-react";
 import { Container } from "@/components/ui/Container";
 import { FooterBackground } from "@/components/layout/FooterBackground";
 import { Reveal } from "@/components/motion/Reveal";
-import { CORPORATE_EMAIL } from "@/lib/contact-info";
+import { CORPORATE_ADDRESS, CORPORATE_EMAIL, CORPORATE_MAP_URL } from "@/lib/contact-info";
 import { buildMainNav } from "@/lib/navigation";
 import { NSH_HUB_PATH } from "@/lib/nsh-landing";
 import { useHashNavClick } from "@/lib/use-hash-nav-click";
@@ -70,12 +70,12 @@ export function Footer({ categories, brands }: { categories: Category[]; brands:
                 <li className="flex items-start gap-3">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-inverse-accent" />
                   <a
-                    href="https://go.2gis.com/NEFoK"
+                    href={CORPORATE_MAP_URL}
                     target="_blank"
                     rel="noopener noreferrer"
     className="transition-colors duration-fast ease-ui hover:text-inverse-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inverse-accent focus-visible:ring-offset-2 focus-visible:ring-offset-inverse"
                   >
-                    Кыргызстан, г. Бишкек, пр. Дэн Сяопина, 457/1
+                    Кыргызстан, {CORPORATE_ADDRESS}
                   </a>
                 </li>
                 <li className="flex items-center gap-3">
