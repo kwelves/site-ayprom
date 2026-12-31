@@ -15,6 +15,8 @@ import { getBrands } from "@/lib/queries/brands";
 import { getProductHref } from "@/lib/product-href";
 import { preloadGalleryImages } from "@/lib/preload-gallery-images";
 import { getSiteUrl } from "@/lib/site-url";
+import { StructuredData } from "@/components/seo/StructuredData";
+import { buildProductStructuredData } from "@/lib/product-structured-data";
 import { WHATSAPP_HREF } from "@/lib/whatsapp";
 import { defaultProductDetailVisibility } from "@/lib/product-detail-visibility";
 import type { ProductAvailability } from "@/lib/admin/product-availability";
@@ -78,6 +80,7 @@ export async function ProductDetail({ product, canonicalPath }: { product: Produ
 
   return (
     <>
+      <StructuredData data={buildProductStructuredData(product, { canonicalPath, showArticle: visibility.show_article })} />
       <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-10 xl:gap-12">
         <ProductGallery images={product.images} alt={product.name} appearance="product" />
         <div className="min-w-0">
